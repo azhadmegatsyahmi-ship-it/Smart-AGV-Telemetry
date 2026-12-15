@@ -17,13 +17,15 @@ Data path: Arduino and dispatcher → MQTT (Mosquitto) → Node-RED → Supabase
 
 ## Block diagram
 
-*Diagram: Node-RED merges the sources, drives the PLC and fills the database (block diagram · 7 components, data flow left to right)*
+<img width="1344" height="1094" alt="image" src="https://github.com/user-attachments/assets/ec502f33-9f35-4ccc-aa3e-f002e19a02da" />
+
 
 The Arduino and the dispatcher publish over MQTT through Mosquitto to Node-RED. Node-RED exchanges door and relay states with the PLC, inserts rows into Supabase, and feeds the live dashboard. Excel and Power BI read from Supabase. The reports do not define how Node-RED talks to the PLC.
 
 ## Deployment diagram
 
-*Diagram: Everything except the database runs on one group laptop (deployment diagram · 3 hosts, 7 software parts)*
+<img width="1344" height="1568" alt="image" src="https://github.com/user-attachments/assets/b668dc8f-b342-4696-95ed-54dcd58a3780" />
+
 
 The Arduino simulation, dispatcher, broker, Node-RED, CX-Simulator and the dashboard browser run together on one laptop **(guess)**. Only the database is hosted, on Supabase. Analysts connect to it from their own PCs **(guess)**.
 
