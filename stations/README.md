@@ -81,6 +81,9 @@ One real message from AGV-01:
 stations\
 ├── README.md               this file
 ├── STATION-GUIDE.md        how to build the Arduino station, and more on the dispatcher
+├── run_all.py              starts all the Python parts with one command
+├── run_all.bat             the same, by double-click
+├── requirements.txt        the Python packages to install
 ├── station_monitor.py      the window that shows everything
 ├── bridge.py               Arduino to MQTT. The other programs here also need it
 ├── fleet_sim.py            simulates AGV-02 to AGV-11
@@ -104,7 +107,7 @@ The Proteus project and the CX-Programmer file are not in this folder. Build the
 
 1. **Get the files:** on the GitHub page, press Code → Download ZIP and unzip it, or use `git clone`.
 2. **Install the programs:** Arduino IDE, Proteus 8, CX-Programmer, CX-Simulator, Python 3, and com0com or VSPE (these make virtual COM cables).
-3. **Install the Python packages.** In Command Prompt, in the main folder of the repo (the one with `requirements.txt`):
+3. **Install the Python packages.** In Command Prompt, in the `stations` folder:
    ```
    python -m pip install -r requirements.txt
    ```
@@ -127,40 +130,49 @@ Start things in this order.
 
 **2. PLC.** Start CX-Simulator **from the Windows Start menu**, not from CX-Programmer. Then connect CX-Programmer to it, transfer the program and choose PLC → Operating Mode → **Monitor**.
 
-**3. Monitor window.** Open the `stations` folder in File Explorer, click the address bar, type `cmd` and press Enter. Then run:
+**3. All the Python parts.** Open the `stations` folder in File Explorer, click the address bar, type `cmd` and press Enter. Then run:
+
+```
+python run_all.py
+```
+
+This starts `fleet_sim.py`, `dispatcher.py` and the monitor window together. The window connects to the Arduino (COM2) and the PLC (COM7) by itself. If a panel shows a problem, fix it and press **Connect** in that panel. You can also double-click `run_all.bat` instead of typing the command.
+
+All 11 rows of the "All 11 AGVs" table should now show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11 unless you use `--bays` (see below).
+
+**To stop everything,** close the window or press Ctrl+C in the Command Prompt.
+
+| Add this | What it does |
+|---|---|
+| `--fake` | Uses stand-ins, so you do not need Proteus or CX-Simulator |
+| `--arduino-port COM4` | Uses another port for the Arduino |
+| `--plc-port COM8` | Uses another port for the PLC |
+| `--bays` | Also simulates bays 02 to 11 (see below) |
+| `--no-connect` | Opens the window without connecting. You press Connect yourself |
+| `--verbose` | Shows every message of the fleet and the dispatcher in the Command Prompt |
+
+### Prefer to start each part yourself?
+
+Run each of these in its own Command Prompt instead of `run_all.py`. Then press **Connect** in both panels.
 
 ```
 python station_monitor.py
-```
-
-Press **Connect** in the Arduino panel (COM2) and in the PLC panel (COM7).
-
-**4. The other 10 AGVs.** Open a second Command Prompt in the same folder:
-
-```
 python fleet_sim.py
-```
-
-**5. The dispatcher.** Open a third Command Prompt in the same folder:
-
-```
 python dispatcher.py
 ```
-
-All 11 rows of the "All 11 AGVs" table should now show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11 unless you use `--bays` (see below). To stop, press Ctrl+C in each Command Prompt and close the window.
 
 ### Rules to avoid trouble
 
 - **One program per COM port.** While the monitor is connected, do not run `bridge.py`, `plc_bridge.py` or `plc_ui.py`.
-- **One copy of each station.** If two people run `fleet_sim.py` or `dispatcher.py` at the same time, their messages mix, because the group shares the same topics.
+- **One copy of each station.** If two people run `run_all.py`, `fleet_sim.py` or `dispatcher.py` at the same time, their messages mix, because the group shares the same topics.
 
 ### No Proteus or CX-Simulator?
 
-Tick the **Stand-in** box in a panel before you press Connect. The window then makes up the readings, so you can still see the flow.
+Run `python run_all.py --fake`. The window then makes up the readings, so you can still see the flow. To replace only one of the two, use `--no-connect`, tick the **Stand-in** box in that panel and press Connect in both.
 
 ### Prefer Command Prompt to the window?
 
-Run each of these in its own Command Prompt instead of step 3:
+Run each of these in its own Command Prompt instead of `station_monitor.py`. Start `fleet_sim.py` and `dispatcher.py` as above:
 
 ```
 python bridge.py --port COM2
@@ -169,7 +181,7 @@ python plc_station\plc_bridge.py --port COM7
 
 ### Bays for the other AGVs
 
-`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `python fleet_sim.py --bays` they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Until Node-RED exists, you send it by hand, for example for AGV-05:
+`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `--bays` (on `run_all.py` or `fleet_sim.py`) they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Until Node-RED exists, you send it by hand, for example for AGV-05:
 
 ```
 python plc_station\dock_request.py 1 --station plc-bay-05
@@ -211,7 +223,7 @@ Many messages do not mean many rows. The plan is for Node-RED to save one row pe
 |---|---|
 | Proteus Arduino → `bridge.py` → MQTT | **Works** on Megat's laptop (18 Dec) |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | **Works** on Megat's laptop (22 Dec) |
-| `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | **Built.** Tested with simulated stations and a local broker. A full run with Proteus, CX-Simulator and HiveMQ together is not confirmed yet |
+| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | **Built.** Tested on Linux with simulated stations and a local broker, not on Windows yet. A full run with Proteus, CX-Simulator and HiveMQ together is not confirmed yet |
 | Node-RED: checks, dock requests, saving to the database, dashboard | **Not built yet** (Ahmad Fauzan) |
 | Database tables in Supabase | **Designed and filled with made-up data** in Week 5 (Iman Haikal). No live station data goes in yet |
 | Excel and Power BI on live data | **Planned** (whole group) |
@@ -230,6 +242,7 @@ Still to be agreed by the group: the charging bay topics, bay NN belongs to AGV-
 | Dock request shows REQUESTED but the door stays closed | The ladder program is probably not running. Transfer it again and choose Monitor mode |
 | The relay does not turn on | Press **AGV arrived**, and wait for the 3 second door timer |
 | The dispatcher shows an AGV as Idle all the time | It gets no battery data. Start the monitor (AGV-01) or `fleet_sim.py` (the others) |
+| "Missing Python packages" | Run the `pip install` command that it shows, then try again |
 | Cannot connect to the broker | Campus Wi-Fi may block port 1883. Use a phone hotspot |
 
 More fixes are at the end of [STATION-GUIDE.md](STATION-GUIDE.md) and [PLC-GUIDE.md](plc_station/PLC-GUIDE.md).

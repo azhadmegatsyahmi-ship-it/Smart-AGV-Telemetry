@@ -17,19 +17,17 @@ You need a Windows laptop. This is the short version. The [full guide](stations/
 ### Quick try, without Proteus or CX-Simulator
 
 1. Install Python 3. Download this repo (Code → Download ZIP) and unzip it.
-2. Open Command Prompt in the main folder and install the Python packages:
+2. Open the `stations` folder in File Explorer, click the address bar, type `cmd` and press Enter.
+3. Install the Python packages. You only do this once:
    ```
    python -m pip install -r requirements.txt
    ```
-3. Open **three** Command Prompts in the `stations` folder and run one line in each:
+4. Start everything with one command:
    ```
-   python station_monitor.py
-   python fleet_sim.py
-   python dispatcher.py
+   python run_all.py --fake
    ```
-4. In the monitor window, tick **Stand-in** in both panels, then press **Connect** in both.
 
-All 11 AGVs should now show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11, because their bays are optional.
+The monitor window opens. All 11 AGVs should show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11, because their bays are optional. To stop everything, close the window.
 
 ### Full run
 
@@ -44,11 +42,14 @@ Then start things in this order:
 
 1. **Proteus:** open the project and press Play.
 2. **CX-Simulator:** start it from the Windows Start menu. Connect CX-Programmer to it, transfer the program and choose **Monitor** mode.
-3. **Monitor window:** `python station_monitor.py`, then press Connect in the Arduino panel (COM2) and the PLC panel (COM7).
-4. **The other 10 AGVs:** `python fleet_sim.py` in a second Command Prompt.
-5. **The dispatcher:** `python dispatcher.py` in a third Command Prompt.
+3. **All the Python parts:** in the `stations` folder, run
+   ```
+   python run_all.py
+   ```
 
-Run the Python programs from the `stations` folder. Until Node-RED exists, you send the dock request yourself with the **Request dock** button.
+`run_all.py` starts the monitor window, the other 10 AGVs (`fleet_sim.py`) and the dispatcher (`dispatcher.py`) together. The window connects to COM2 (Arduino) and COM7 (PLC) by itself. For other ports, use `--arduino-port` and `--plc-port`. You can also double-click `run_all.bat`. Python cannot start Proteus, CX-Simulator or the virtual COM pairs for you.
+
+Until Node-RED exists, you send the dock request yourself with the **Request dock** button.
 
 Only one person should run the stations at a time. The group shares the same topics, so two copies would mix their messages.
 
@@ -58,7 +59,7 @@ Only one person should run the stations at a time. The group shares the same top
 |---|---|
 | Proteus Arduino → `bridge.py` → MQTT | Works on Megat's laptop |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | Works on Megat's laptop |
-| `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Built and tested with simulated stations and a local broker. Not yet confirmed together with Proteus, CX-Simulator and HiveMQ |
+| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Built and tested on Linux with simulated stations and a local broker. Not yet run on Windows or confirmed together with Proteus, CX-Simulator and HiveMQ |
 | Node-RED and live data in Supabase, Excel and Power BI | Not built yet |
 
 The Proteus project and the CX-Programmer file are not in this repo. Build them from the guides, or ask Megat for copies.
@@ -68,7 +69,7 @@ The Proteus project and the CX-Programmer file are not in this repo. Build them 
 | File or folder | What it is |
 |---|---|
 | [stations/README.md](stations/README.md) | The full guide, from start to finish |
-| [stations/](stations) | The programs: monitor window, Arduino bridge, fleet simulator, dispatcher |
+| [stations/](stations) | The programs: launcher (`run_all.py`), monitor window, Arduino bridge, fleet simulator, dispatcher |
 | [stations/agv_station/](stations/agv_station) | The Arduino program for AGV-01 |
 | [stations/plc_station/](stations/plc_station) | The charging bay: PLC guide, PLC bridge, window version, manual dock request |
 | [docs/data-flow.md](docs/data-flow.md) | How messages become database rows, in plain words |
