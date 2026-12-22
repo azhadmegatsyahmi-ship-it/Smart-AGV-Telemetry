@@ -92,6 +92,42 @@ Testing without Proteus (stand-in from report 2.6): `python bridge.py --fake` se
   Caption: *Figure 3: Python bridge reading COM2 and publishing contract 1 messages to uniklmfi/mb-a/arduino-agv-01/data on broker.hivemq.com, with UTC timestamps.*
 - Optional Figure 3b: HiveMQ web client subscribed to `uniklmfi/mb-a/#` receiving the messages.
 
+## The dispatcher station (dispatcher.py)
+
+The dispatcher is the station that knows where each AGV is and what it is doing. It is only a Python program, with no Proteus or PLC. It simulates all 11 AGVs on the 50 x 30 warehouse grid and sends one message per AGV to `uniklmfi/mb-a/dispatcher-1/data`.
+
+Keep `dispatcher.py` in the same folder as `bridge.py`. Open one Command Prompt for each program:
+
+```
+python bridge.py --port COM2        (AGV-01 from Proteus)
+python fleet_sim.py                 (AGV-02 to AGV-11, add --bays for their charging bays)
+python dispatcher.py                (position and task of all 11)
+```
+
+You should see one line for each task change, for example:
+
+```
+2026-12-22T05:23:21Z AGV-02 Charging at x 8.0, y 1.0
+2026-12-22T05:25:15Z AGV-02 Lifting at x 19.0, y 19.0
+```
+
+A working AGV repeats Idle, Driving, Lifting, Transport, Lifting. The dispatcher also listens to the other stations, so that its data agrees with theirs:
+
+| What the other stations say | What the dispatcher does |
+|---|---|
+| Battery below 20%, or a dock request at the bay | AGV drives to its bay, then waits there as Idle |
+| Bay relay is on. If that bay sends nothing: the battery is going up | AGV is Charging, at its bay |
+| Obstacle closer than 500 mm | AGV stands still |
+| No messages from the AGV for 15 s | AGV stays where it is, Idle |
+
+- It sends when a task changes, and otherwise every 5 s per AGV (`HEARTBEAT_S`). Do not raise it: contract 1 says 5 s, and Node-RED skips data older than 10 s. This does not add database rows, because Node-RED merges it with the AGV data.
+- Bay NN belongs to AGV-NN and stands at x = 4 x NN, y = 1. The bay, shelf and packing positions are made up. Change them at the top of the file.
+- It does not send dock requests. That is the job of Node-RED.
+- AGVs can pass through each other. The dispatcher does not plan around collisions.
+- To test it alone: `python dispatcher.py --fake`. This uses made-up batteries, so stop `bridge.py` and `fleet_sim.py` first.
+
+`station_monitor.py` shows the task and position of every AGV in the "All 11 AGVs" table.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -101,4 +137,5 @@ Testing without Proteus (stand-in from report 2.6): `python bridge.py --fake` se
 | Bridge shows nothing | Swap COMPIM TXD/RXD; check COMPIM is COM1 and bridge is COM2; Proteus must be playing. |
 | Bridge is quiet for a few seconds | Normal: nothing changed. Turn a pot to see a message. |
 | "Skipped (not JSON)" once at start | Normal: the first line can be cut off. |
+| Dispatcher shows an AGV as Idle all the time | It gets no battery data for that AGV. Start `bridge.py` (AGV-01) or `fleet_sim.py` (the others). |
 | Cannot connect to broker | Campus Wi-Fi may block port 1883. Use phone hotspot. |

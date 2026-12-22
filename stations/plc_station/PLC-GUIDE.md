@@ -5,7 +5,10 @@ Goal: the Omron PLC runs the charging bay (door and charging relay) in CX-Simula
 Files in this folder:
 
 - `plc_bridge.py`: links the PLC to the MQTT broker
+- `plc_ui.py`: the same job as `plc_bridge.py`, with a window
 - `dock_request.py`: sends a dock request by hand, until Node-RED does it
+
+**COM ports:** this guide uses COM3 (simulator) and COM4 (Python) as its example. Use your own pair everywhere instead. On Megat's laptop it is COM5 (simulator) and COM7 (Python), and those are the numbers in [the main stations guide](../README.md).
 
 Data path: CX-Simulator (COM3) ↔ virtual cable ↔ COM4 ↔ `plc_bridge.py` ↔ broker.hivemq.com:1883
 
@@ -120,7 +123,7 @@ The door contact turns on in CX-Programmer. Switch agv_arrived On and the relay 
 
 Without CX-Simulator, `python plc_bridge.py --fake` behaves like the PLC, so Node-RED can be tested at any time.
 
-**Window version (optional):** `pip install PyQt6`, then `python plc_ui.py` in this folder. Type your COM port (COM7) and press Connect. It does the bridge's job and shows the request, door and relay, so close `plc_bridge.py` first.
+**Window version (optional):** `pip install PyQt6`, then `python plc_ui.py` in this folder. Type the Python end of your COM pair (COM4 in this guide, COM7 on Megat's laptop) and press Connect. It does the bridge's job and shows the request, door and relay, so close `plc_bridge.py` first.
 
 ## Step 6: Screenshots for the report
 

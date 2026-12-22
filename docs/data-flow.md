@@ -1,6 +1,6 @@
 # How the data flows, from station to database
 
-This explains the group's [data contracts](data-contracts-v1.md) in plain words. It matches the 22 Dec 2026 update of the contracts. Items marked **(guess)** still need the group to agree. Node-RED and the dispatcher are not built yet, so those parts describe what the contracts ask for.
+This explains the group's [data contracts](data-contracts-v1.md) in plain words. It matches the 22 Dec 2026 update of the contracts. Items marked **(guess)** still need the group to agree. Node-RED is not built yet, so its parts describe what the contracts ask for.
 
 ## The short version
 
@@ -28,7 +28,7 @@ Every topic starts with the group code `uniklmfi/mb-a`.
 |---|---|---|---|---|
 | AGV-01 (Arduino in Proteus) | `bridge.py` | `.../arduino-agv-01/data` | Battery, obstacle distance | On change, and at least every 5 s |
 | AGV-02 to AGV-11 (simulated) | `fleet_sim.py` | `.../arduino-agv-02/data` to `-11` | Same | Same |
-| Dispatcher (not written yet) | none yet | `.../dispatcher-1/data` | Position and task of every AGV | Every 5 s per AGV **(guess)** |
+| Dispatcher | `dispatcher.py` | `.../dispatcher-1/data` | Position and task of every AGV | Every 5 s per AGV **(guess)**, and at once when the task changes |
 | Charging bay 01 (PLC in CX-Simulator) | `plc_bridge.py` or `plc_ui.py` | `.../plc-bay-01/data` | Dock request, door, charging relay | On change, and at least every 60 s |
 | Charging bays 02 to 11 (simulated) | `fleet_sim.py --bays` | `.../plc-bay-02/data` to `-11` | Same | Same |
 
