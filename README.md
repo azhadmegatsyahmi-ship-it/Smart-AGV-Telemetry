@@ -2,19 +2,32 @@
 
 Smart AGV Telemetry and Predictive Charging System (UniKL IoT & Data Analytics, Group A MB).
 
-A warehouse has 11 robots, called AGVs. This project watches their batteries and sends an AGV to a charging bay when its battery drops below 20%. The target is that no charge starts below 15%.
+This project simulates 11 automated guided vehicles (AGVs) in a warehouse. The dispatcher routes an AGV toward its charging bay when its battery drops below **20%**. The goal is to start every charge at **15% or higher**.
 
-Everything is simulated. The stations send their readings to the team's Eclipse Mosquitto broker over MQTT. Node-RED will take them from there into PostgreSQL on Supabase, for Excel and Power BI. Node-RED is not built yet.
+The Python stations publish battery, obstacle, position, task and charging-bay data over MQTT through Eclipse Mosquitto. The [Node-RED dashboard](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md) combines these readings into a fleet view. Use the Python monitor to request a dock and simulate arrival at the bay.
 
 ![Monitor window showing AGV-05, charging bay 05 and all 11 AGVs](stations/figures/station-monitor-view-list.png)
 
 *The monitor window, here with the built-in stand-ins instead of Proteus and CX-Simulator, and with simulated bays (`run_all.py --fake --bays`).*
 
-## How to run it
+## Open the Node-RED dashboard
 
-You need a Windows laptop. This is the short version. The [full guide](stations/README.md) explains every step, one full charge from start to finish, and what to do when something fails.
+Download or clone this repository on the Node-RED laptop. **Demo** previews the interface with sample data. **Live** shows messages received from the stations.
 
-For both runs, connect to the same Wi-Fi as the broker laptop. The default broker is `192.168.0.100:1883` with anonymous access. If the IP changes, add `--broker NEW_IP` to the launcher command. For a separate Mosquitto instance on your own laptop, use `python run_all.py --fake --broker localhost`.
+1. In Node-RED, open **Manage palette** and check that `@flowfuse/node-red-dashboard` and `node-red-contrib-postgresql` are installed.
+2. Disable any older copy of the fleet receiver to avoid duplicate subscriptions and page paths.
+3. Use **Import → select a file to import** and choose [flows.json](Smart_AGV_Node_RED_GitHub_Package/node-red/flows.json).
+4. Check that **MQTT In (Aqil Broker)** points to the Mosquitto laptop at `192.168.0.100:1883` and subscribes to `uniklmfi/mb-a/+/data` at QoS 0.
+5. Click **Deploy**.
+6. Open [MB-A Fleet](http://127.0.0.1:1880/dashboard/mb-a-fleet) on the Node-RED laptop.
+
+Select an AGV to see its latest 16 battery samples. The charging bay monitor shows the dock request, door and relay signals. The activity log records low battery, charging transitions and obstacles closer than 500 mm for more than 5 seconds.
+
+## Run the stations on Windows
+
+The [station guide](stations/README.md) covers the virtual COM ports, one full charge and troubleshooting.
+
+Connect the station and Node-RED laptops to the same Wi-Fi as the broker laptop. The default broker is `192.168.0.100:1883` with anonymous access. If the IP changes, update the MQTT broker in Node-RED and add `--broker NEW_IP` to the launcher command.
 
 ### Quick try, without Proteus or CX-Simulator
 
@@ -24,12 +37,12 @@ For both runs, connect to the same Wi-Fi as the broker laptop. The default broke
    ```
    python -m pip install -r requirements.txt
    ```
-4. Start everything with one command:
+4. Start the stations with simulated AGVs and charging bays.
    ```
-   python run_all.py --fake
+   python run_all.py --fake --bays
    ```
 
-The monitor window opens. All 11 AGVs should show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11, because their bays are optional (add `--bays`). Use the **View** list in each panel to look at another AGV or bay. To stop everything, close the window.
+In **Live** mode, the dashboard should show 11 AGVs with battery, task and position data. Check the charging bay monitor for 11 bays. Omit `--bays` to simulate only bay 01. Close the Python monitor to stop the stations.
 
 ### Full run
 
@@ -51,18 +64,26 @@ Then start things in this order:
 
 `run_all.py` starts the monitor window, the other 10 AGVs (`fleet_sim.py`) and the dispatcher (`dispatcher.py`) together. The window connects to COM2 (Arduino) and COM7 (PLC) by itself. For other ports, use `--arduino-port` and `--plc-port`. You can also double-click `run_all.bat`. Python cannot start Proteus, CX-Simulator or the virtual COM pairs for you.
 
-Until Node-RED exists, you send the dock request yourself with the **Request dock** button.
+Use **Request dock** in the Python monitor to send a command to `uniklmfi/mb-a/plc-bay-01/cmd` for bay 01. Once the door opens, press **AGV arrived**. Watch the charging relay in the Node-RED dashboard.
 
 Only one person should run the stations at a time. The group shares the same topics, so two copies would mix their messages.
 
-## What works and what does not yet
+### If Live shows no readings
+
+- **Broker timeout** — Check the broker laptop's current Wi-Fi IPv4 address. From Windows PowerShell on the station laptop, run `Test-NetConnection 192.168.0.100 -Port 1883` using that address. Look for `TcpTestSucceeded : True`.
+- **Invalid source timestamp** — Synchronise both laptop clocks. The receiver expects ISO 8601 UTC timestamps and rejects unparseable values or readings more than 5 seconds ahead of its clock.
+- **Missing task or position** — Check that the dispatcher is publishing to `uniklmfi/mb-a/dispatcher-1/data`. The dashboard's manual simulator only feeds the AGV input. Use the Python launcher to test the full data path.
+
+## Integration status
 
 | Part | Status on 22 Dec 2026 |
 |---|---|
 | Proteus Arduino → `bridge.py` → MQTT | Works on Megat's laptop |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | Works on Megat's laptop |
 | `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Tested on Linux with simulated stations and a local broker. A full Windows run with Proteus, CX-Simulator and the team's Mosquitto broker is pending. |
-| Node-RED and live data in Supabase, Excel and Power BI | Not built yet |
+| Node-RED and FlowFuse Dashboard 2.0 | Receiver and dashboard included. Live reception from the team broker still needs verification. |
+| Dock commands and charging events | Operators send dock requests manually. Automatic dock requests and database logging of charging sessions are pending. |
+| Supabase, Excel and Power BI | The flow includes optional telemetry and obstacle inserts. Writes default to off (`ENABLE_DATABASE = false`). See the [database setup](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md#database) before enabling them. Live reporting is pending. |
 
 The Proteus project and the CX-Programmer file are not in this repo. Build them from the guides, or ask Megat for copies.
 
@@ -70,7 +91,8 @@ The Proteus project and the CX-Programmer file are not in this repo. Build them 
 
 | File or folder | What it is |
 |---|---|
-| [stations/README.md](stations/README.md) | The full guide, from start to finish |
+| [Node-RED package](Smart_AGV_Node_RED_GitHub_Package/node-red/) | Import `flows.json`. The separate `dashboard.html` contains the editable UI template embedded in the flow. |
+| [stations/README.md](stations/README.md) | Station setup and charging walkthrough |
 | [stations/](stations) | The programs: launcher (`run_all.py`), monitor window, Arduino bridge, fleet simulator, dispatcher |
 | [stations/agv_station/](stations/agv_station) | The Arduino program for AGV-01 |
 | [stations/plc_station/](stations/plc_station) | The charging bay: PLC guide, PLC bridge, window version, manual dock request |
