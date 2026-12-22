@@ -1,0 +1,318 @@
+[
+  {
+    "id": "58c7608893484b11",
+    "type": "tab",
+    "label": "Smart AGV | MB-A",
+    "disabled": false,
+    "info": "Group A MB: MQTT receiver, dynamic fleet dashboard, optional database writes. Use local demo for display-only testing."
+  },
+  {
+    "id": "db448d055049d333",
+    "type": "global-config",
+    "env": [],
+    "modules": {
+      "@flowfuse/node-red-dashboard": "1.41.0",
+      "node-red-contrib-postgresql": "0.16.2"
+    }
+  },
+  {
+    "id": "f64bd75feecf43d3",
+    "type": "ui-base",
+    "name": "My Dashboard",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "default",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "showDisconnectNotification": true,
+    "allowInstall": false,
+    "allowDebugView": false
+  },
+  {
+    "id": "1217f0cf063c49c9",
+    "type": "ui-theme",
+    "name": "Fleet operations dark",
+    "colors": {
+      "surface": "#172430",
+      "primary": "#36cf9a",
+      "bgPage": "#101923",
+      "groupBg": "#101923",
+      "groupOutline": "#101923"
+    },
+    "sizes": {
+      "pagePadding": "8px",
+      "groupGap": "8px",
+      "groupBorderRadius": "10px",
+      "widgetGap": "0px"
+    }
+  },
+  {
+    "id": "58a7734e64604ba7",
+    "type": "ui-page",
+    "name": "MB-A Fleet",
+    "ui": "f64bd75feecf43d3",
+    "path": "/mb-a-fleet",
+    "icon": "dashboard",
+    "layout": "grid",
+    "theme": "1217f0cf063c49c9",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 2,
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "31b4a774c56a48aa",
+    "type": "ui-group",
+    "name": "Fleet operations",
+    "page": "58a7734e64604ba7",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "agvc_broker26",
+    "type": "mqtt-broker",
+    "name": "Aqil Mosquitto | LAN",
+    "broker": "192.168.0.100",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "agvc_pgconfig26",
+    "type": "postgreSQLConfig",
+    "name": "Supabase - CONFIGURE CREDENTIALS",
+    "host": "configure-supabase.invalid",
+    "hostFieldType": "str",
+    "port": 5432,
+    "portFieldType": "num",
+    "database": "postgres",
+    "databaseFieldType": "str",
+    "ssl": "{\"rejectUnauthorized\":true}",
+    "sslFieldType": "json",
+    "applicationName": "smart-agv-monitor",
+    "applicationNameType": "str",
+    "max": 10,
+    "maxFieldType": "num",
+    "idle": 1000,
+    "idleFieldType": "num",
+    "connectionTimeout": 10000,
+    "connectionTimeoutFieldType": "num",
+    "userFieldType": "cred",
+    "passwordFieldType": "cred"
+  },
+  {
+    "id": "ffa0f38365e54b6b",
+    "type": "mqtt in",
+    "z": "58c7608893484b11",
+    "name": "MQTT In (Aqil Broker)",
+    "topic": "uniklmfi/mb-a/+/data",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "agvc_broker26",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 160,
+    "wires": [
+      [
+        "d99b0c92caad49f8"
+      ]
+    ]
+  },
+  {
+    "id": "d99b0c92caad49f8",
+    "type": "json",
+    "z": "58c7608893484b11",
+    "name": "Parse JSON",
+    "property": "payload",
+    "action": "obj",
+    "pretty": false,
+    "x": 365,
+    "y": 160,
+    "wires": [
+      [
+        "e440984e492548df"
+      ]
+    ]
+  },
+  {
+    "id": "e440984e492548df",
+    "type": "function",
+    "z": "58c7608893484b11",
+    "name": "Contract 1 & 2 + Fleet Cache",
+    "func": "// Contract 1 + fleet state + Contract 2, all in ONE node.\n// Keep false until the group agrees to the snapshot interval and Supabase is configured.\nconst ENABLE_DATABASE = false;\nconst SNAPSHOT_INTERVAL_MS = 60000;\nconst p=msg.payload, now=Date.now(), iso=t=>new Date(t).toISOString();\nconst s=context.get('compactFleet')||{agv:{},dispatch:{},bays:{},events:[],history:{},obstacles:{},last:0};\nconst emit=(id,type,detail,time=now)=>{s.events.unshift({id,type,detail,ts:iso(time)});s.events=s.events.slice(0,60);};\nconst fail=r=>{node.status({fill:'yellow',shape:'ring',text:r});return null;};\nconst num=x=>typeof x==='number'&&Number.isFinite(x);\nconst bit=x=>x===0||x===1;\nconst fresh=x=>x&&now-x.ms<=10000&&x.ms<=now+5000;\nconst task=['Idle','Driving','Transport','Lifting','Charging'];\nlet outgoing=null;\nif(!p||p.v!==1||typeof p.station_id!=='string'||typeof p.ts!=='string')return fail('Invalid contract');\nconst ms=Date.parse(p.ts);\nif(!Number.isFinite(ms)||ms>now+5000)return fail('Invalid source timestamp');\nif(msg.topic!=='uniklmfi/mb-a/'+p.station_id+'/data')return fail('Topic / station mismatch');\nif(/^arduino-agv-\\d{2,}$/.test(p.station_id)){\n const id='AGV-'+p.station_id.slice(12);\n if(p.agv_id!==id||!num(p.battery_soc)||p.battery_soc<0||p.battery_soc>100||!num(p.obstacle_dist_mm)||p.obstacle_dist_mm<0)return fail('Invalid AGV telemetry');\n const old=s.agv[id];\n if(old&&ms<=old.ms)return null;\n const data={id,ms,ts:p.ts,soc:p.battery_soc,dist:p.obstacle_dist_mm,received:now};\n s.agv[id]=data;\n const hist=s.history[id]||[];\n if(!hist.length||ms-hist[hist.length-1].ms>=2000)hist.push({ms,soc:data.soc});\n s.history[id]=hist.slice(-16);\n if(fresh(data)){\n   if(!old||!fresh(old)||(old.soc>=20&&data.soc<20)){\n     if(data.soc<20)emit(id,'Low battery','SoC '+data.soc+'%');\n   }else if(old.soc<20&&data.soc>=20) emit(id,'Battery recovered','SoC '+data.soc+'%');\n   let o=s.obstacles[id];\n   if(o&&ms-o.last>10000){delete s.obstacles[id];o=null;emit(id,'Observation gap','Obstacle duration not confirmed');}\n   if(data.dist<500){\n      if(!o){o={start:ms,last:ms,confirmed:false,record:null};s.obstacles[id]=o;emit(id,'Obstacle near',data.dist+' mm',ms);}\n      o.last=ms;\n      if(!o.confirmed&&ms-o.start>5000){\n        o.confirmed=true;\n        const d=s.dispatch[id];\n        if(fresh(d))o.record=[iso(now),id,data.soc,data.dist,d.x,d.y,d.task];\n        emit(id,'Obstacle event','Distance below 500 mm for >5 s',ms);\n      }\n   }else if(o){\n      if(o.confirmed){\n         const duration=Math.floor((ms-o.start)/1000);\n         emit(id,'Obstacle cleared',duration+' s observed',ms);\n         if(ENABLE_DATABASE&&o.record){\n            outgoing={kind:'obstacle',params:o.record.concat([iso(o.start),duration]),query:'WITH t AS (INSERT INTO fact_telemetry (recorded_at, agv_id, battery_soc, obstacle_dist_mm, pos_x, pos_y, task_status) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING log_id, agv_id) INSERT INTO fact_obstacle_events (telemetry_log_id,agv_id,event_time,duration_seconds) SELECT log_id,agv_id,$8,$9 FROM t RETURNING event_id;'};\n         }else if(ENABLE_DATABASE&&!o.record)emit(id,'Event not stored','No fresh dispatcher data at confirmation');\n      }\n      delete s.obstacles[id];\n   }\n }else delete s.obstacles[id];\n}else if(p.station_id==='dispatcher-1'){\n if(typeof p.agv_id!=='string'||!/^AGV-\\d{2,}$/.test(p.agv_id)||!num(p.pos_x)||!num(p.pos_y)||!task.includes(p.task_status))return fail('Invalid dispatcher');\n const old=s.dispatch[p.agv_id];\n if(old&&ms<=old.ms)return null;\n s.dispatch[p.agv_id]={id:p.agv_id,ms,ts:p.ts,x:p.pos_x,y:p.pos_y,task:p.task_status,received:now};\n}else if(/^plc-bay-\\d{2,}$/.test(p.station_id)){\n if(!bit(p.dock_request)||!bit(p.bay_door_open)||!bit(p.charging_relay))return fail('Invalid PLC state');\n const id='DOCK-'+p.station_id.slice(8),old=s.bays[id];\n if(old&&ms<=old.ms)return null;\n const bay={id,ms,ts:p.ts,request:p.dock_request,door:p.bay_door_open,relay:p.charging_relay,received:now,started:null};\n if(bay.relay===1&&old&&old.relay===1)bay.started=old.started;\n if(old&&now-ms<=75000){\n   if(old.request!==bay.request)emit(id,bay.request?'Dock request':'Dock request cleared','PLC request signal',ms);\n   if(old.relay!==bay.relay){\n     if(bay.relay)bay.started=ms;\n     emit(id,bay.relay?'Charging started':'Charging ended','PLC relay transition',ms);\n   }\n }\n s.bays[id]=bay;\n}else return fail('Unknown station');\ns.last=now;\ncontext.set('compactFleet',s);\nnode.status({fill:'green',shape:'dot',text:Object.keys(s.agv).length+' AGVs · '+Object.keys(s.bays).length+' bays'});\nconst fleet=Object.keys(s.agv).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(id=>{\n const a=s.agv[id],d=s.dispatch[id]||{};\n return {...a,x:d.x??null,y:d.y??null,task:d.task||null,dispatchMs:d.ms||null,history:s.history[id]||[]};\n});\nconst dbMessages=[];\nif(outgoing)dbMessages.push(outgoing);\nif(ENABLE_DATABASE){\n const due=context.get('compactDue')||{};\n // Only when a fresh telemetry message arrives; no background inject or timer.\n if(p.agv_id&&s.agv[p.agv_id]&&s.dispatch[p.agv_id]){\n   const id=p.agv_id,a=s.agv[id],d=s.dispatch[id];\n   if(fresh(a)&&fresh(d)&&(!due[id]||now>=due[id])){\n      dbMessages.push({kind:'telemetry',query:'INSERT INTO fact_telemetry (recorded_at, agv_id, battery_soc, obstacle_dist_mm, pos_x, pos_y, task_status) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING log_id, agv_id;',params:[iso(now),id,a.soc,a.dist,d.x,d.y,d.task]});\n      due[id]=now+SNAPSHOT_INTERVAL_MS;context.set('compactDue',due);\n   }\n }\n}\nconst msgUI={payload:{fleet,bays:Object.values(s.bays).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})),events:s.events,last:s.last,expected:11,db:{state:ENABLE_DATABASE?'Enabled (check PostgreSQL)':'Disabled'},auto:ENABLE_DATABASE}};\nreturn [msgUI,dbMessages.length?dbMessages:null];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 615,
+    "y": 160,
+    "wires": [
+      [
+        "89b152d87a984ed9",
+        "d66e0f1652ba421e"
+      ],
+      [
+        "40101b62d0e644de"
+      ]
+    ]
+  },
+  {
+    "id": "89b152d87a984ed9",
+    "type": "ui-template",
+    "z": "58c7608893484b11",
+    "group": "31b4a774c56a48aa",
+    "page": "",
+    "ui": "",
+    "name": "Professional Dashboard",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "head": "",
+    "format": "<template>\n<div class=\"agv-pro\">\n  <header class=\"ap-head\">\n    <div class=\"ap-brand\"><span class=\"ap-logo\">AGV</span><div><h1>Fleet operations</h1><p>Smart AGV Telemetry · Group A MB</p></div></div>\n    <div class=\"ap-head-right\"><span :class=\"['ap-live', mode==='demo'?'amber':liveCount?'green':'muted']\"><i></i>{{mode==='demo'?'Demo data':liveCount?'Receiving telemetry':'Waiting for telemetry'}}</span><div class=\"ap-switch\"><button :class=\"{active:mode==='live'}\" @click=\"setMode('live')\">Live</button><button :class=\"{active:mode==='demo'}\" @click=\"setMode('demo')\">Demo</button></div></div>\n  </header>\n  <div v-if=\"mode==='demo'\" class=\"ap-notice\">Simulation preview — no MQTT or database writes.</div>\n  <div v-else-if=\"!fleet.length\" class=\"ap-notice\">Waiting for MQTT on uniklmfi/mb-a/+/data. Select Demo to preview the layout.</div>\n  <section class=\"ap-kpis\">\n    <div class=\"ap-kpi\"><div class=\"ap-klabel\"><i class=\"green\"></i> Online AGVs</div><strong>{{liveCount}}<small> / {{Math.max(expected,fleet.length)}}</small></strong><span>{{fleet.length}} detected · {{fleet.length-liveCount}} stale</span></div>\n    <div class=\"ap-kpi\"><div class=\"ap-klabel\"><i class=\"amber\"></i> Low battery</div><strong class=\"ap-amber\">{{lowCount}}</strong><span>SoC below 20%</span></div>\n    <div class=\"ap-kpi\"><div class=\"ap-klabel\"><i class=\"red\"></i> Obstacle near</div><strong class=\"ap-red\">{{nearCount}}</strong><span>Distance below 500 mm</span></div>\n    <div class=\"ap-kpi\"><div class=\"ap-klabel\"><i class=\"cyan\"></i> Charging bays active</div><strong>{{chargingCount}}<small> / {{bays.length}}</small></strong><span>PLC relay signal confirmed</span></div>\n  </section>\n  <nav class=\"ap-tabs\"><button :class=\"{sel:tab==='fleet'}\" @click=\"tab='fleet'\">Fleet overview <b>{{fleet.length}}</b></button><button :class=\"{sel:tab==='bays'}\" @click=\"tab='bays'\">Charging bays <b>{{bays.length}}</b></button><button :class=\"{sel:tab==='events'}\" @click=\"tab='events'\">Activity log <b>{{events.length}}</b></button></nav>\n  <div v-if=\"tab==='fleet'\" class=\"ap-main\">\n    <section class=\"ap-panel ap-list\">\n      <div class=\"ap-panel-head\"><div><h2>AGV fleet</h2><p>Choose a vehicle to inspect its live telemetry.</p></div><span class=\"ap-count\">{{filtered.length}} vehicles</span></div>\n      <div class=\"ap-tools\"><input v-model.trim=\"search\" placeholder=\"Search AGV ID…\" aria-label=\"Search AGV ID\"><select v-model=\"filter\" aria-label=\"Filter AGVs\"><option value=\"all\">All statuses</option><option value=\"low\">Low battery</option><option value=\"near\">Obstacle near</option><option value=\"charging\">Charging</option><option value=\"stale\">Stale</option><option value=\"online\">Online</option></select><select v-model=\"sort\" aria-label=\"Sort AGVs\"><option value=\"id\">Sort: AGV ID</option><option value=\"battery\">Battery: low first</option></select></div>\n      <div class=\"ap-table-wrap\"><table><thead><tr><th>Vehicle</th><th>Battery SoC</th><th>Obstacle</th><th>Task / status</th><th></th></tr></thead>\n      <tbody><tr v-for=\"a in visibleRows\" :key=\"a.id\" :class=\"{chosen:selected&&a.id===selected.id}\" @click=\"selectedId=a.id\"><td><button class=\"ap-id\" @click.stop=\"selectedId=a.id\">{{a.id}}</button><small class=\"ap-sub\">{{isOnline(a)?'Online':'Stale'}}</small></td><td><div class=\"ap-barline\"><div class=\"ap-track\"><div :class=\"['ap-fill',a.soc<20?'amber':'green']\" :style=\"{width:a.soc+'%'}\"></div></div><b>{{a.soc}}%</b></div></td><td><span :class=\"a.dist<500?'ap-red':''\">{{formatMm(a.dist)}}</span></td><td><span :class=\"['ap-badge',status(a).color]\">{{status(a).label}}</span></td><td class=\"ap-arrow\">›</td></tr><tr v-if=\"!visibleRows.length\"><td colspan=\"5\" class=\"ap-empty\">No matching vehicles.</td></tr></tbody></table></div>\n      <div class=\"ap-pagination\"><span>{{filtered.length? page*pageSize+1:0}}–{{Math.min((page+1)*pageSize,filtered.length)}} of {{filtered.length}}</span><div><button @click=\"page--\" :disabled=\"page===0\">Previous</button><button @click=\"page++\" :disabled=\"(page+1)*pageSize>=filtered.length\">Next</button></div></div>\n    </section>\n    <aside class=\"ap-panel ap-detail\">\n      <div class=\"ap-panel-head\"><div><h2>{{selected?selected.id:'Vehicle details'}}</h2><p>{{selected?'Selected AGV · '+age(selected.ms):'Select a vehicle from the fleet'}}</p></div><span v-if=\"selected\" :class=\"['ap-badge',status(selected).color]\">{{status(selected).label}}</span></div>\n      <div v-if=\"selected\">\n        <div class=\"ap-battery\"><div><small>Battery state of charge</small><div class=\"ap-big\">{{selected.soc}}<span>%</span></div></div><div class=\"ap-battery-icon\"><div :class=\"['ap-cell',selected.soc<20?'amber':'green']\" :style=\"{width:selected.soc+'%'}\"></div></div></div>\n        <div v-if=\"isOnline(selected)&&selected.soc<20\" class=\"ap-warning\">Low battery · charging attention required. Dock assignment is not confirmed by this AGV message.</div>\n        <div class=\"ap-metrics\"><div><small>Obstacle distance</small><b :class=\"selected.dist<500?'ap-red':''\">{{formatMm(selected.dist)}}</b></div><div><small>Dispatcher task</small><b>{{dispatchTask(selected)}}</b></div><div><small>Position X</small><b>{{position(selected,'x')}}</b></div><div><small>Position Y</small><b>{{position(selected,'y')}}</b></div></div>\n        <div class=\"ap-chart-head\"><div><h3>Battery history</h3><span>{{selectedHistory.length}} latest readings · {{selected.id}}</span></div><strong class=\"ap-chart-latest\" :class=\"selectedHistory.length && selectedHistory[selectedHistory.length-1].soc<20?'ap-amber':'ap-green'\">{{selectedHistory.length ? selectedHistory[selectedHistory.length-1].soc+'%' : '—'}}</strong></div>\n<div v-if=\"selectedHistory.length\" :key=\"selected.id\" class=\"safe-chart\">\n  <div class=\"safe-axis\">\n    <span v-for=\"g in chartGrid\" :key=\"g.value\" :style=\"g.axisStyle\">{{g.value}}%</span>\n  </div>\n  <div class=\"safe-plot\">\n    <div v-for=\"g in chartGrid\" :key=\"g.value\" class=\"safe-grid\" :style=\"g.lineStyle\"></div>\n    <div v-for=\"(line,i) in chartLines\" :key=\"i\" class=\"safe-segment\" :style=\"line\"></div>\n    <div v-for=\"point in chartPoints\" :key=\"point.ms\" class=\"safe-point\" :style=\"point.style\" :title=\"point.label\"></div>\n  </div>\n</div>\n        <div v-else class=\"ap-empty\">Waiting for battery readings.</div>\n        <div v-if=\"selectedHistory.length\" class=\"ap-chart-foot\"><span>{{time(selectedHistory[0].ms)}}</span><span>20% threshold</span><span>{{time(selectedHistory[selectedHistory.length-1].ms)}}</span></div>\n        <p v-if=\"selectedHistory.length===1\" class=\"ap-history-note\">One reading received. More readings will appear as telemetry arrives.</p>\n      </div>\n      <p v-else class=\"ap-empty\">Waiting for a valid AGV message.</p>\n    </aside>\n  </div>\n  <section v-if=\"tab==='bays'\" class=\"ap-panel\">\n    <div class=\"ap-panel-head\"><div><h2>Charging bay monitor</h2><p>Live PLC signals. No vehicle assignment is inferred.</p></div><span class=\"ap-count\">{{bays.length}} detected</span></div>\n    <div v-if=\"bays.length\" class=\"ap-bays\"><article class=\"ap-bay\" v-for=\"b in bays\" :key=\"b.id\"><div class=\"ap-bay-head\"><h3>{{b.id}}</h3><span :class=\"['ap-badge',!bayOnline(b)?'muted':b.relay?'cyan':b.request?'amber':'green']\">{{!bayOnline(b)?'Stale':b.relay?'Charging':b.request?'Requested':'Idle'}}</span></div><dl><div><dt>Dock request</dt><dd>{{!bayOnline(b)?'—':b.request?'Received':'Off'}}</dd></div><div><dt>Bay door</dt><dd>{{!bayOnline(b)?'—':b.door?'Open':'Closed'}}</dd></div><div><dt>Charging relay</dt><dd>{{!bayOnline(b)?'—':b.relay?'On':'Off'}}</dd></div><div><dt>Charging start</dt><dd>{{b.started&&bayOnline(b)?time(b.started):'—'}}</dd></div></dl><small>{{age(b.ms)}}</small></article></div>\n    <div v-else class=\"ap-empty\">Waiting for PLC bay messages.</div>\n  </section>\n  <section v-if=\"tab==='events'\" class=\"ap-panel\">\n    <div class=\"ap-panel-head\"><div><h2>Activity log</h2><p>Recorded signal changes and confirmed obstacle events.</p></div><span class=\"ap-count\">Latest {{events.length}}</span></div>\n    <div class=\"ap-table-wrap\"><table><thead><tr><th>Time (MYT)</th><th>Source</th><th>Event</th><th>Details</th></tr></thead><tbody><tr v-for=\"(e,i) in events\" :key=\"i\"><td>{{time(Date.parse(e.ts))}}</td><td>{{e.id}}</td><td><span :class=\"['ap-badge',eventColor(e)]\">{{e.type}}</span></td><td>{{e.detail}}</td></tr><tr v-if=\"!events.length\"><td colspan=\"4\" class=\"ap-empty\">No activity recorded yet.</td></tr></tbody></table></div>\n  </section>\n  <footer class=\"ap-footer\"><span>{{mode==='demo'?'Demo · entirely local':last?'Last received '+time(last):'Waiting for station'}} · Asia/Kuala_Lumpur</span><span v-if=\"mode==='live'\"><i :class=\"auto?'green':'muted'\"></i> DB: {{db.state}} · {{auto?'Automatic logging enabled':'Automatic logging off'}}</span></footer>\n</div>\n</template>\n<script>\nexport default {\n data(){return {mode:'live',tab:'fleet',search:'',filter:'all',sort:'id',page:0,pageSize:8,selectedId:'AGV-01',clock:Date.now(),timer:null,demo:null};},\n mounted(){this.timer=setInterval(()=>{this.clock=Date.now();},1000);},\n unmounted(){clearInterval(this.timer);},\n computed:{\n   source(){return this.mode==='demo'?(this.demo||{}):((this.msg&&this.msg.payload)||{});},\n   fleet(){return Array.isArray(this.source.fleet)?this.source.fleet.filter(a=>a&&typeof a.id==='string'&&typeof a.soc==='number'&&Number.isFinite(a.soc)&&a.soc>=0&&a.soc<=100):[];},\n   bays(){return Array.isArray(this.source.bays)?this.source.bays.filter(b=>b&&typeof b.id==='string'):[];},\n   events(){return Array.isArray(this.source.events)?this.source.events.filter(e=>e&&typeof e.type==='string'):[];},\n   expected(){return this.source.expected||11;},\n   last(){return this.source.last||0;},db(){return this.source.db||{state:'Not tested'};},auto(){return !!this.source.auto;},\n   liveCount(){return this.fleet.filter(a=>this.isOnline(a)).length;},\n   lowCount(){return this.fleet.filter(a=>this.isOnline(a)&&a.soc<20).length;},\n   nearCount(){return this.fleet.filter(a=>this.isOnline(a)&&a.dist<500).length;},\n   chargingCount(){return this.bays.filter(b=>this.bayOnline(b)&&b.relay===1).length;},\n   filtered(){let f=this.fleet.filter(a=>a.id.toLowerCase().includes(this.search.toLowerCase()));if(this.filter==='low')f=f.filter(a=>this.isOnline(a)&&a.soc<20);if(this.filter==='near')f=f.filter(a=>this.isOnline(a)&&a.dist<500);if(this.filter==='charging')f=f.filter(a=>this.isOnline(a)&&this.dispatchTask(a)==='Charging');if(this.filter==='stale')f=f.filter(a=>!this.isOnline(a));if(this.filter==='online')f=f.filter(a=>this.isOnline(a));return f.slice().sort((a,b)=>this.sort==='battery'?a.soc-b.soc:a.id.localeCompare(b.id,undefined,{numeric:true}));},\n   visibleRows(){return this.filtered.slice(this.page*this.pageSize,(this.page+1)*this.pageSize);},\n   selected(){return this.fleet.find(a=>a.id===this.selectedId)||this.filtered[0]||this.fleet[0]||null;},\n   selectedHistory(){\n     const a=this.selected;if(!a)return [];\n     const readings=new Map();\n     const valid=(ms,soc)=>typeof ms==='number'&&Number.isFinite(ms)&&typeof soc==='number'&&Number.isFinite(soc)&&soc>=0&&soc<=100;\n     // Keep only real readings of the currently selected AGV. Include the newest latest SoC\n     // even if the backend's original 2-second sampling skipped this message.\n     for(const h of (Array.isArray(a.history)?a.history:[])){\n       if(h&&valid(h.ms,h.soc))readings.set(h.ms,{ms:h.ms,soc:h.soc});\n     }\n     if(valid(a.ms,a.soc))readings.set(a.ms,{ms:a.ms,soc:a.soc});\n     return Array.from(readings.values()).sort((x,y)=>x.ms-y.ms).slice(-16);\n   },\n   chartGrid(){\n      return [100,50,20,0].map(value=>({value,axisStyle:{top:(100-value)+'%',color:value===20?'#f3bc59':'#9eb0bf'},lineStyle:{top:(100-value)+'%',borderTop:value===20?'1px dashed #f3bc59':'1px solid #354754'}}));\n   },\n   chartPoints(){\n      const series=this.selectedHistory;\n      if(!series.length)return [];\n      const first=series[0].ms,last=series[series.length-1].ms;\n      return series.map((p,i)=>{\n         const x=last===first?50:(p.ms-first)/(last-first)*100;\n         const y=100-p.soc;\n         const size=i===series.length-1?'9px':'6px';\n         return {ms:p.ms,x,y,label:this.time(p.ms)+' · '+p.soc+'%',style:{left:x+'%',top:y+'%',width:size,height:size,background:p.soc<20?'#f3bc59':'#36cf9a'}};\n      });\n   },\n   chartLines(){\n      const points=this.chartPoints;\n      return points.slice(1).map((p,i)=>{\n         const a=points[i],dx=p.x-a.x,dy=p.y-a.y;\n         const length=Math.hypot(dx*3,dy)||1;\n         const ox=-dy/length*.45,oy=dx*3/length*.95;\n         const coords=[[a.x+ox,a.y+oy],[p.x+ox,p.y+oy],[p.x-ox,p.y-oy],[a.x-ox,a.y-oy]];\n         return {clipPath:'polygon('+coords.map(v=>v[0]+'% '+v[1]+'%').join(',')+')'};\n      });\n   }\n },\n watch:{search(){this.page=0;},filter(){this.page=0;},sort(){this.page=0;},filtered(){this.page=Math.min(this.page,Math.max(0,Math.ceil(this.filtered.length/this.pageSize)-1));}},\n methods:{\n   setMode(m){this.mode=m;this.search='';this.filter='all';this.sort='id';this.page=0;this.selectedId='AGV-01';if(m==='demo')this.makeDemo();},\n   makeDemo(){const now=Date.now(),soc=[82,67,18,73,42,91,58,24,76,14,63],dist=[1340,1600,1200,320,1900,1250,1700,815,2000,1380,1000],tasks=['Transport','Driving','Idle','Driving','Charging','Idle','Transport','Lifting','Driving','Idle','Transport'];this.demo={expected:11,last:now,fleet:soc.map((v,i)=>({id:'AGV-'+String(i+1).padStart(2,'0'),soc:v,dist:dist[i],ms:now,dispatchMs:now,x:2+i*1.2,y:4+i*.35,task:tasks[i],history:Array.from({length:12},(_,j)=>({ms:now-(11-j)*5000,soc:Math.max(0,Math.min(100,v+(i===4?-(11-j):Math.round((11-j)*.7))))}))})),bays:Array.from({length:11},(_,i)=>({id:'DOCK-'+String(i+1).padStart(2,'0'),ms:now,request:i===1||i===4?1:0,door:i===1||i===4?1:0,relay:i===4?1:0,started:i===4?now-45000:null})),events:[{id:'AGV-10',type:'Low battery',detail:'SoC 14%',ts:new Date(now).toISOString()},{id:'AGV-04',type:'Obstacle near',detail:'320 mm',ts:new Date(now-7000).toISOString()},{id:'DOCK-02',type:'Dock request',detail:'PLC request signal',ts:new Date(now-15000).toISOString()},{id:'DOCK-05',type:'Charging started',detail:'PLC relay transition',ts:new Date(now-45000).toISOString()}]};},\n   isOnline(a){return this.mode==='demo'||(this.clock-a.ms<=10000&&a.ms<=this.clock+5000);},\n   bayOnline(b){return this.mode==='demo'||(this.clock-b.ms<=75000&&b.ms<=this.clock+5000);},\n   dispatcherFresh(a){return this.mode==='demo'||(a.dispatchMs&&this.clock-a.dispatchMs<=10000&&a.dispatchMs<=this.clock+5000);},\n   dispatchTask(a){return this.dispatcherFresh(a)?a.task||'Unknown':'Unknown';},\n   position(a,k){return this.dispatcherFresh(a)&&Number.isFinite(a[k])?a[k].toFixed(1):'—';},\n   status(a){if(!this.isOnline(a))return {label:'Stale',color:'muted'};if(a.dist<500)return {label:'Obstacle near',color:'red'};if(a.soc<20)return {label:'Low battery',color:'amber'};const t=this.dispatchTask(a);return {label:t,color:t==='Charging'?'cyan':t==='Unknown'?'muted':'green'};},\n   formatMm(n){return Number.isFinite(n)?Math.round(n)+' mm':'—';},\n   time(t){return Number.isFinite(t)?new Date(t).toLocaleTimeString('en-MY',{timeZone:'Asia/Kuala_Lumpur',hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';},\n   age(t){if(this.mode==='demo')return 'Demo sample';if(!t)return 'No update';return Math.max(0,Math.floor((this.clock-t)/1000))+' s ago';},\n   eventColor(e){return /obstacle/i.test(e.type)?'red':/battery|request|gap|not stored/i.test(e.type)?'amber':/charging/i.test(e.type)?'cyan':'green';}\n }\n}\n</script>\n<style>\n.agv-pro{--bg:#101923;--panel:#172430;--border:#2b3b49;--dim:#9eb0bf;--fg:#eef5f9;--green:#36cf9a;--cyan:#60cce5;--amber:#f3bc59;--red:#ff8181;font-family:Inter,\"Segoe UI\",Arial,sans-serif;color:var(--fg);background:var(--bg);padding:20px;border-radius:12px;font-size:14px;line-height:1.45;min-height:520px;box-sizing:border-box}\n.agv-pro *{box-sizing:border-box}\n.agv-pro h1,.agv-pro h2,.agv-pro h3,.agv-pro p{margin:0}\n.agv-pro h1{font-size:25px;font-weight:750;letter-spacing:-.65px;line-height:1.2}\n.agv-pro h2{font-size:17px;font-weight:700;line-height:1.3}\n.agv-pro h3{font-size:14px;font-weight:600}\n.agv-pro p,.agv-pro small{color:var(--dim);font-size:12px}\n.agv-pro button,.agv-pro input,.agv-pro select{font:inherit;color:var(--fg);border:1px solid var(--border);background:#13212d;border-radius:7px;padding:8px 11px}\n.agv-pro button{cursor:pointer}\n.agv-pro button:disabled{opacity:.38;cursor:default}\n.agv-pro button:focus-visible,.agv-pro input:focus-visible,.agv-pro select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}\n.agv-pro button:not(:disabled):hover{border-color:#6590a2}\n.agv-pro .ap-head{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:18px}\n.agv-pro .ap-brand,.agv-pro .ap-head-right{display:flex;align-items:center;gap:12px}\n.agv-pro .ap-brand p{margin-top:3px}\n.agv-pro .ap-logo{display:grid;place-items:center;background:#39cfa0;color:#092f2a;font-size:15px;font-weight:900;letter-spacing:1px;width:47px;height:47px;border-radius:12px}\n.agv-pro .ap-live{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:12px}\n.agv-pro i{display:inline-block;width:8px;height:8px;border-radius:100%;background:currentColor;margin-right:3px}\n.agv-pro i.green{background:var(--green)}.agv-pro i.amber{background:var(--amber)}.agv-pro i.red{background:var(--red)}.agv-pro i.cyan{background:var(--cyan)}.agv-pro i.muted{background:#8a9ead}\n.agv-pro .ap-live.green,.agv-pro .ap-green{color:var(--green)}.agv-pro .ap-live.amber,.agv-pro .ap-amber{color:var(--amber)}.agv-pro .ap-live.muted{color:var(--dim)}.agv-pro .ap-red{color:var(--red)}\n.agv-pro .ap-switch{display:flex;border:1px solid var(--border);border-radius:8px;padding:3px;background:#101e29}\n.agv-pro .ap-switch button{border:0;background:transparent;color:var(--dim);padding:6px 13px;border-radius:5px}\n.agv-pro .ap-switch button.active{background:#2d4857;color:white}\n.agv-pro .ap-notice{border:1px solid #725d39;color:#f4d08b;background:#362e22;padding:9px 12px;border-radius:7px;margin-bottom:14px;font-size:12px}\n.agv-pro .ap-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}\n.agv-pro .ap-kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 15px;min-width:0}\n.agv-pro .ap-klabel{font-size:12px;font-weight:600;color:#c6d3dc;display:flex;align-items:center;gap:4px}\n.agv-pro .ap-kpi strong{font-size:33px;font-weight:720;letter-spacing:-1px;display:block;margin-top:5px;line-height:1.2;font-variant-numeric:tabular-nums}\n.agv-pro .ap-kpi strong small{font-size:17px;letter-spacing:0;font-weight:500}\n.agv-pro .ap-kpi>span{display:block;color:var(--dim);font-size:11px;margin-top:6px}\n.agv-pro .ap-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid var(--border)}\n.agv-pro .ap-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim);padding:10px 12px;font-weight:600}\n.agv-pro .ap-tabs button.sel{color:var(--green);border-bottom-color:var(--green)}\n.agv-pro .ap-tabs b{font-size:11px;margin-left:3px;padding:2px 5px;background:#253844;border-radius:4px;color:#b9cbd6}\n.agv-pro .ap-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:start}\n.agv-pro .ap-panel{border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:15px;min-width:0}\n.agv-pro .ap-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:14px}\n.agv-pro .ap-panel-head p{margin-top:4px}\n.agv-pro .ap-count{color:var(--dim);font-size:11px;white-space:nowrap;background:#203341;border-radius:5px;padding:5px 8px}\n.agv-pro .ap-tools{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}\n.agv-pro .ap-tools input{min-width:100px;flex:1}\n.agv-pro .ap-tools select{max-width:100%;font-size:12px;padding:8px}\n.agv-pro .ap-table-wrap{overflow-x:auto}\n.agv-pro table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}\n.agv-pro th{font-size:11px;color:var(--dim);font-weight:550;padding:10px 8px;border-bottom:1px solid var(--border);white-space:nowrap}\n.agv-pro td{padding:12px 8px;vertical-align:middle;border-bottom:1px solid #293945;white-space:nowrap}\n.agv-pro .ap-list tbody tr{cursor:pointer}\n.agv-pro .ap-list tbody tr:hover,.agv-pro .ap-list tbody tr.chosen{background:#203947}\n.agv-pro .ap-list tbody tr.chosen td:first-child{box-shadow:inset 3px 0 var(--green)}\n.agv-pro button.ap-id{padding:0;border:0;background:transparent;border-radius:0;font-weight:700;font-size:13px}\n.agv-pro .ap-sub{display:block;font-size:10px;margin-top:2px}\n.agv-pro .ap-barline{display:flex;align-items:center;gap:7px}\n.agv-pro .ap-barline b{font-weight:600;min-width:31px;text-align:right;font-variant-numeric:tabular-nums}\n.agv-pro .ap-track{height:7px;border-radius:9px;background:#354754;width:clamp(35px,6.5vw,85px);overflow:hidden}\n.agv-pro .ap-fill{height:100%;border-radius:9px}\n.agv-pro .ap-fill.green,.agv-pro .ap-cell.green,.agv-pro .ap-history-bar.green{background:var(--green)}\n.agv-pro .ap-fill.amber,.agv-pro .ap-cell.amber,.agv-pro .ap-history-bar.amber{background:var(--amber)}\n.agv-pro .ap-badge{display:inline-block;font-weight:600;font-size:10px;border-radius:5px;padding:4px 7px;white-space:nowrap}\n.agv-pro .ap-badge.green{color:#78e5bc;background:#1c443e}.agv-pro .ap-badge.amber{color:#ffce77;background:#4a3b26}.agv-pro .ap-badge.red{color:#ff9b9b;background:#4c2f35}.agv-pro .ap-badge.cyan{color:#8dddf0;background:#194652}.agv-pro .ap-badge.muted{color:#b3c0cb;background:#354550}\n.agv-pro .ap-arrow{color:var(--dim);font-size:18px}\n.agv-pro .ap-pagination{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:11px;margin-top:12px;gap:8px}\n.agv-pro .ap-pagination button{font-size:11px;padding:6px 9px;margin-left:4px}\n.agv-pro .ap-battery{display:flex;justify-content:space-between;align-items:center;background:#12212c;padding:14px;border-radius:8px;border:1px solid var(--border);margin-bottom:10px}\n.agv-pro .ap-big{font-size:39px;font-weight:750;letter-spacing:-1.5px;line-height:1.15;margin-top:4px}\n.agv-pro .ap-big span{font-size:23px;color:var(--dim);margin-left:2px}\n.agv-pro .ap-battery-icon{width:101px;height:44px;border:2px solid #8da5b5;border-radius:7px;position:relative;padding:4px;margin-right:7px}\n.agv-pro .ap-battery-icon:after{content:'';width:6px;height:18px;position:absolute;right:-8px;top:11px;background:#8da5b5;border-radius:0 3px 3px 0}\n.agv-pro .ap-cell{height:100%;border-radius:3px}\n.agv-pro .ap-warning{color:#ffcb80;background:#43351f;padding:9px;border-radius:6px;font-size:11px;margin-bottom:10px}\n.agv-pro .ap-metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:20px}\n.agv-pro .ap-metrics>div{background:#20313e;padding:10px;border-radius:6px;min-width:0}\n.agv-pro .ap-metrics small{display:block;font-size:11px}\n.agv-pro .ap-metrics b{display:block;font-size:15px;margin-top:4px;overflow-wrap:anywhere}\n.agv-pro .ap-chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}\n.agv-pro .ap-chart-head span,.agv-pro .ap-chart-foot{font-size:10px;color:var(--dim)}\n.agv-pro .ap-chart-latest{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}\n.agv-pro .ap-line-wrap{width:100%;min-width:0;height:170px}\n.agv-pro .ap-line-canvas{display:block;width:100%;height:170px}\n.agv-pro .ap-chart-foot{display:flex;justify-content:space-between;gap:5px;margin-top:7px}\n.agv-pro .ap-history-note{margin-top:7px;font-size:10px;color:var(--dim)}\n.agv-pro .ap-empty{text-align:center;color:var(--dim);padding:30px 8px!important}\n.agv-pro .ap-bays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n.agv-pro .ap-bay{background:#12212c;border:1px solid var(--border);border-radius:8px;padding:13px;min-width:0}\n.agv-pro .ap-bay-head{display:flex;justify-content:space-between;align-items:center;gap:6px}\n.agv-pro .ap-bay dl{margin:12px 0;font-size:12px}\n.agv-pro .ap-bay dl div{display:flex;justify-content:space-between;gap:5px;margin-bottom:6px}\n.agv-pro .ap-bay dt{color:var(--dim)}.agv-pro .ap-bay dd{margin:0;font-weight:600}\n.agv-pro .ap-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:15px;color:var(--dim);font-size:10px}\n@media(max-width:1000px){.agv-pro{padding:13px}.agv-pro .ap-main{grid-template-columns:1fr}.agv-pro .ap-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.agv-pro .ap-bays{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:480px){.agv-pro{padding:8px}.agv-pro .ap-kpi{padding:10px}.agv-pro h1{font-size:20px}.agv-pro .ap-kpi strong{font-size:27px}.agv-pro .ap-bays{grid-template-columns:1fr}.agv-pro .ap-panel{padding:10px}.agv-pro .ap-head-right{flex-wrap:wrap}}\n/* Plain DOM chart, no canvas or inline JavaScript functions. */\n.agv-pro .safe-chart{height:170px;display:flex;gap:8px;padding:8px 5px 8px 0}\n.agv-pro .safe-axis{position:relative;width:30px;flex:none;color:#9eb0bf;font-size:10px}\n.agv-pro .safe-axis span{position:absolute;right:0;transform:translateY(-50%)}\n.agv-pro .safe-plot{position:relative;flex:1;min-width:0;border-bottom:1px solid #52606c}\n.agv-pro .safe-grid{position:absolute;left:0;right:0}\n.agv-pro .safe-segment{position:absolute;inset:0;background:#36cf9a}\n.agv-pro .safe-point{position:absolute;border-radius:50%;transform:translate(-50%,-50%);z-index:2}\n</style>\n",
+    "noerr": 0,
+    "storeOutMessages": false,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 925,
+    "y": 120,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "40101b62d0e644de",
+    "type": "postgresql",
+    "z": "58c7608893484b11",
+    "name": "Insert Telemetry / Events",
+    "query": "",
+    "postgreSQLConfig": "agvc_pgconfig26",
+    "split": false,
+    "rowsPerMsg": 1,
+    "outputs": 1,
+    "x": 940,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "dfc869f4b18340c2",
+    "type": "inject",
+    "z": "58c7608893484b11",
+    "name": "Simulate All 11 AGVs",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "true",
+    "payloadType": "bool",
+    "x": 200,
+    "y": 340,
+    "wires": [
+      [
+        "aa7adea9ebf44c18"
+      ]
+    ]
+  },
+  {
+    "id": "aa7adea9ebf44c18",
+    "type": "function",
+    "z": "58c7608893484b11",
+    "name": "Generate AGV-01 to AGV-11",
+    "func": "const statuses = ['Transport', 'Idle', 'Charging', 'Returning', 'Loading'];\nconst now = new Date().toISOString();\n\nfor (let i = 1; i <= 11; i++) {\n    const num = String(i).padStart(2, '0');\n    const soc = Math.floor(Math.random() * 88) + 10; // 10% - 97%\n    const dist = Math.random() < 0.2 ? Math.floor(Math.random() * 350) + 150 : Math.floor(Math.random() * 1200) + 600;\n    const status = soc < 20 ? 'Charging' : statuses[Math.floor(Math.random() * statuses.length)];\n    node.send({\n        topic: `uniklmfi/mb-a/arduino-agv-${num}/data`,\n        payload: {\n            v: 1,\n            station_id: `arduino-agv-${num}`,\n            agv_id: `AGV-${num}`,\n            ts: now,\n            battery_soc: soc,\n            obstacle_dist_mm: dist,\n            pos_x: Number((Math.random() * 20).toFixed(1)),\n            pos_y: Number((Math.random() * 15).toFixed(1)),\n            task_status: status\n        }\n    });\n}\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 440,
+    "y": 300,
+    "wires": [
+      [
+        "e440984e492548df"
+      ]
+    ]
+  },
+  {
+    "id": "d66e0f1652ba421e",
+    "type": "debug",
+    "z": "58c7608893484b11",
+    "name": "Fleet Data",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 933,
+    "y": 260,
+    "wires": []
+  }
+]
