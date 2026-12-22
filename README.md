@@ -6,9 +6,9 @@ A warehouse has 11 robots, called AGVs. This project watches their batteries and
 
 Everything is simulated. The stations send their readings over MQTT (the public broker `broker.hivemq.com` for now). Node-RED will take them from there into PostgreSQL on Supabase, for Excel and Power BI. Node-RED is not built yet.
 
-![Monitor window showing AGV-01, charging bay 01 and all 11 AGVs](stations/figures/station-monitor.png)
+![Monitor window showing AGV-05, charging bay 05 and all 11 AGVs](stations/figures/station-monitor-view-list.png)
 
-*The monitor window, here with the built-in stand-ins instead of Proteus and CX-Simulator.*
+*The monitor window, here with the built-in stand-ins instead of Proteus and CX-Simulator, and with simulated bays (`run_all.py --fake --bays`).*
 
 ## How to run it
 
@@ -27,7 +27,7 @@ You need a Windows laptop. This is the short version. The [full guide](stations/
    python run_all.py --fake
    ```
 
-The monitor window opens. All 11 AGVs should show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11, because their bays are optional. To stop everything, close the window.
+The monitor window opens. All 11 AGVs should show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11, because their bays are optional (add `--bays`). Use the **View** list in each panel to look at another AGV or bay. To stop everything, close the window.
 
 ### Full run
 

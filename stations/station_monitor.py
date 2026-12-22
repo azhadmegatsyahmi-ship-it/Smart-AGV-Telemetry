@@ -2,8 +2,9 @@
 Smart AGV station monitor (PyQt6): the Arduino and the PLC in one window
 Group A MB, FSB32104 IoT and Data Analytics
 
-Left:   AGV-01, the Arduino in Proteus (station arduino-agv-01)
-Right:  charging bay 01, the PLC in CX-Simulator (station plc-bay-01)
+Left:   one AGV. AGV-01 is the Arduino in Proteus (station arduino-agv-01)
+Right:  one charging bay. Bay 01 is the PLC in CX-Simulator (station plc-bay-01)
+        The View list in each panel switches to another AGV or bay
 Below:  all 11 AGVs with their charging bays (fleet_sim.py), task and position
         (dispatcher.py), and a message log
 
@@ -13,6 +14,8 @@ Press Connect in a panel to let this window do the bridge's job as well:
   Arduino panel  replaces bridge.py               (COM2)
   PLC panel      replaces plc_ui.py/plc_bridge.py (COM7)
 A COM port can be open in one program only, so close the old one first.
+The COM port row always belongs to AGV-01 and bay 01. That connection keeps
+running while you view another AGV or bay.
 
 Needs bridge.py in the same folder, and plc_ui.py and plc_bridge.py in the
 plc_station folder (or in the same folder).
@@ -29,8 +32,8 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 from PyQt6.QtCore import QObject, QThread, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QGridLayout, QGroupBox,
-                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QGridLayout,
+                             QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
                              QProgressBar, QPushButton, QTableWidget, QTableWidgetItem,
                              QTabWidget, QVBoxLayout, QWidget)
 
@@ -44,7 +47,6 @@ except ImportError as error:
 
 ARDUINO, PLC, DISPATCHER = "arduino-agv-01", "plc-bay-01", "dispatcher-1"
 TASKS = ("Idle", "Driving", "Transport", "Lifting", "Charging")
-CMD_TOPIC = f"{GROUP}/{PLC}/cmd"
 AGV_COUNT = 11
 # A station is stale after this many seconds without a message. The stations
 # send at least every 5 s (AGV) and every 60 s (bay).
@@ -246,17 +248,26 @@ class BatteryBar(QProgressBar):
 
 
 class Panel(QGroupBox):
-    """The parts both stations share: COM port, stand-in box, Connect, status line."""
+    """The parts both stations share: View list, COM port, stand-in box, Connect, status line."""
 
-    def __init__(self, title, port, stand_in):
+    def __init__(self, title, names, program, port, stand_in):
         super().__init__(title)
         self.box = QVBoxLayout(self)
+        # Only the first station has a COM port. The others come in over MQTT.
+        self.view = QComboBox()
+        self.view.addItem(f"{names[0]} ({program})")
+        self.view.addItems([f"{name} (simulated)" for name in names[1:]])
+        self.view.setMaxVisibleItems(len(names))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("View"))
+        row.addWidget(self.view, 1)
+        self.box.addLayout(row)
         self.port = QLineEdit(port)
         self.port.setMaximumWidth(90)
         self.fake = QCheckBox(stand_in)
         self.button = QPushButton("Connect")
         row = QHBoxLayout()
-        row.addWidget(QLabel("COM port"))
+        row.addWidget(QLabel(f"{names[0]} COM port"))
         row.addWidget(self.port)
         row.addWidget(self.fake)
         row.addStretch(1)
@@ -265,6 +276,10 @@ class Panel(QGroupBox):
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
+
+    def number(self):
+        """The number of the AGV or bay on view, from 1."""
+        return self.view.currentIndex() + 1
 
     def show_status(self, text, colour=GREY):
         self.status.setText(text)
@@ -288,7 +303,7 @@ class Window(QWidget):
         self.seen = {}                      # station -> (time received, message)
         self.last_status = {}
         self.setWindowTitle("Smart AGV station monitor")
-        self.resize(1240, 740)
+        self.resize(1240, 780)
 
         layout = QVBoxLayout(self)
         self.broker_label = QLabel()
@@ -318,8 +333,10 @@ class Window(QWidget):
     # ---- building the window ----
 
     def make_arduino_panel(self):
-        panel = self.arduino_panel = Panel("Arduino: AGV-01 (Proteus)", "COM2",
-                                           "Stand-in (no Proteus)")
+        panel = self.arduino_panel = Panel(
+            "Arduino: AGV", [f"AGV-{n + 1:02d}" for n in range(AGV_COUNT)], "Proteus",
+            "COM2", "Stand-in (no Proteus)")
+        panel.view.currentIndexChanged.connect(lambda: self.refresh())
         panel.button.clicked.connect(self.toggle_arduino)
         grid = QGridLayout()
         self.soc_value, self.dist_value = QLabel("-"), QLabel("-")
@@ -344,14 +361,16 @@ class Window(QWidget):
         return panel
 
     def make_plc_panel(self):
-        panel = self.plc_panel = Panel("PLC: charging bay 01 (CX-Simulator)", "COM7",
-                                       "Stand-in (no CX-Simulator)")
+        panel = self.plc_panel = Panel(
+            "PLC: charging bay", [f"Bay {n + 1:02d}" for n in range(AGV_COUNT)], "CX-Simulator",
+            "COM7", "Stand-in (no CX-Simulator)")
+        panel.view.currentIndexChanged.connect(lambda: self.refresh())
         panel.button.clicked.connect(self.toggle_plc)
         self.lamps = [Lamp("Dock request", "REQUESTED", "none", "#1d6fd8"),
                       Lamp("AGV in bay", "ARRIVED", "empty", "#7048b6"),
                       Lamp("Bay door", "OPEN", "CLOSED", "#c77700"),
                       Lamp("Charging relay", "CHARGING", "OFF", GREEN)]
-        self.lamps[1].setToolTip("Only known while this window is connected to the PLC, "
+        self.lamps[1].setToolTip("Only known for bay 01 while this window is connected to the PLC, "
                                  "because it is not sent over MQTT")
         grid = QGridLayout()
         for i, lamp in enumerate(self.lamps):
@@ -396,9 +415,10 @@ class Window(QWidget):
     # ---- buttons ----
 
     def request(self, value):
-        """Publish a dock request, the same way Node-RED will."""
-        if self.link.publish(CMD_TOPIC, {"v": 1, "dock_request": value}, qos=1):
-            self.log(f"PLC: sent dock_request={value} to {CMD_TOPIC}")
+        """Publish a dock request for the bay on view, the same way Node-RED will."""
+        topic = f"{GROUP}/plc-bay-{self.plc_panel.number():02d}/cmd"
+        if self.link.publish(topic, {"v": 1, "dock_request": value}, qos=1):
+            self.log(f"PLC: sent dock_request={value} to {topic}")
         else:
             self.log("PLC: not connected to the broker, request not sent")
 
@@ -531,10 +551,11 @@ class Window(QWidget):
         for button in self.dock_buttons:
             button.setEnabled(self.online)
         for button in self.bay_buttons:
-            button.setEnabled(self.plc_live)
+            button.setEnabled(self.plc_live and self.plc_panel.number() == 1)
 
     def refresh_arduino(self):
-        message, age, stale = self.latest(ARDUINO, AGV_STALE_S)
+        number = self.arduino_panel.number()
+        message, age, stale = self.latest(f"arduino-agv-{number:02d}", AGV_STALE_S)
         soc = message["battery_soc"] if message else None
         dist = message["obstacle_dist_mm"] if message else None
         self.soc_value.setText("-" if soc is None else f"{soc}%")
@@ -542,27 +563,36 @@ class Window(QWidget):
         self.soc_bar.show_soc(soc, stale)
         self.soc_led.show_value(None if soc is None or stale else soc < DOCK_SOC)
         self.dist_led.show_value(None if dist is None or stale else dist < OBSTACLE_MM)
-        if self.arduino:
+        problem = self.arduino_problem if number == 1 else None
+        if number > 1:
+            source, waiting = "MQTT", "No messages yet. Is fleet_sim.py running?"
+        elif self.arduino:
             source = "the stand-in" if self.arduino.fake else self.arduino.port
             waiting = f"Waiting for readings on {source}. Is Proteus playing?"
         else:
             source, waiting = "MQTT", "No messages yet. Press Connect, or start bridge.py"
-        self.show_panel_status(self.arduino_panel, self.arduino_problem, message, age, stale,
+        self.show_panel_status(self.arduino_panel, problem, message, age, stale,
                                source, waiting)
 
     def refresh_plc(self):
-        message, age, stale = self.latest(PLC, BAY_STALE_S)
+        number = self.plc_panel.number()
+        message, age, stale = self.latest(f"plc-bay-{number:02d}", BAY_STALE_S)
         fields = ("dock_request", "agv_arrived", "bay_door_open", "charging_relay")
         for lamp, field in zip(self.lamps, fields):
             lamp.show_value(message.get(field) if message and not stale else None)
-        if self.plc:
+        problem = self.plc_problem if number == 1 else None
+        if number > 1:
+            source = "MQTT"
+            waiting = ("No messages yet. Bays 02 to 11 need the --bays option "
+                       "(run_all.py or fleet_sim.py)")
+        elif self.plc:
             source = "the stand-in" if self.plc.fake else self.plc.port
             waiting = f"Connecting to {source}..."
         else:
             source = "MQTT"
             waiting = ("No messages yet. Press Connect. If plc_ui.py is already running, "
                        "wait up to 60 s")
-        self.show_panel_status(self.plc_panel, self.plc_problem, message, age, stale,
+        self.show_panel_status(self.plc_panel, problem, message, age, stale,
                                source, waiting)
 
     def show_panel_status(self, panel, problem, message, age, stale, source, waiting):

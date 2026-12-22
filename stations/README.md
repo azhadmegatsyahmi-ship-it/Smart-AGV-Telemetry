@@ -140,6 +140,8 @@ This starts `fleet_sim.py`, `dispatcher.py` and the monitor window together. The
 
 All 11 rows of the "All 11 AGVs" table should now show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11 unless you use `--bays` (see below).
 
+**To look at another AGV or bay,** choose it in the **View** list at the top of a panel. AGV-01 and bay 01 stay connected in the background. The COM port row always belongs to those two. Bays 02 to 11 only send data with `--bays`.
+
 **To stop everything,** close the window or press Ctrl+C in the Command Prompt.
 
 | Add this | What it does |
@@ -181,7 +183,7 @@ python plc_station\plc_bridge.py --port COM7
 
 ### Bays for the other AGVs
 
-`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `--bays` (on `run_all.py` or `fleet_sim.py`) they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Until Node-RED exists, you send it by hand, for example for AGV-05:
+`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `--bays` (on `run_all.py` or `fleet_sim.py`) they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Until Node-RED exists, you send it yourself. In the monitor window, choose the bay in the **View** list and press **Request dock**, then **End charging** when the battery is full. The simulated AGV arrives and leaves by itself. Or use Command Prompt, for example for AGV-05:
 
 ```
 python plc_station\dock_request.py 1 --station plc-bay-05
