@@ -4,7 +4,7 @@ Smart AGV Telemetry and Predictive Charging System (UniKL IoT & Data Analytics, 
 
 This project simulates 11 automated guided vehicles (AGVs) in a warehouse. The dispatcher routes an AGV toward its charging bay when its battery drops below **20%**. The goal is to start every charge at **15% or higher**.
 
-The Python stations publish battery, obstacle, position, task and charging-bay data over MQTT through Eclipse Mosquitto. The [Node-RED dashboard](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md) combines these readings into a fleet view. Use the Python monitor to request a dock and simulate arrival at the bay.
+The Python stations publish battery, obstacle, position, task and charging-bay data over MQTT through Eclipse Mosquitto. The [Node-RED dashboard](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md) combines these readings into a fleet view. Node-RED requests a dock below 20% and ends charging at 95% or higher. Each AGV uses its matching numbered bay.
 
 ![Monitor window showing AGV-05, charging bay 05 and all 11 AGVs](stations/figures/station-monitor-view-list.png)
 
@@ -59,12 +59,12 @@ Then start things in this order:
 2. **CX-Simulator:** start it from the Windows Start menu. Connect CX-Programmer to it, transfer the program and choose **Monitor** mode.
 3. **All the Python parts:** in the `stations` folder, run
    ```
-   python run_all.py
+   python run_all.py --bays
    ```
 
 `run_all.py` starts the monitor window, the other 10 AGVs (`fleet_sim.py`) and the dispatcher (`dispatcher.py`) together. The window connects to COM2 (Arduino) and COM7 (PLC) by itself. For other ports, use `--arduino-port` and `--plc-port`. You can also double-click `run_all.bat`. Python cannot start Proteus, CX-Simulator or the virtual COM pairs for you.
 
-Use **Request dock** in the Python monitor to send a command to `uniklmfi/mb-a/plc-bay-01/cmd` for bay 01. Once the door opens, press **AGV arrived**. Watch the charging relay in the Node-RED dashboard.
+For bay 01, press **AGV arrived** after the door opens, then raise the Proteus battery reading to 95%. Press **AGV left** once the relay turns off. Bays 02?11 simulate arrival, charging and departure automatically.
 
 Only one person should run the stations at a time. The group shares the same topics, so two copies would mix their messages.
 
@@ -81,8 +81,8 @@ Only one person should run the stations at a time. The group shares the same top
 | Proteus Arduino → `bridge.py` → MQTT | Works on Megat's laptop |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | Works on Megat's laptop |
 | `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Tested on Linux with simulated stations and a local broker. A full Windows run with Proteus, CX-Simulator and the team's Mosquitto broker is pending. |
-| Node-RED and FlowFuse Dashboard 2.0 | Receiver and dashboard included. Live reception from the team broker still needs verification. |
-| Dock commands and charging events | Operators send dock requests manually. Automatic dock requests and database logging of charging sessions are pending. |
+| Node-RED and FlowFuse Dashboard 2.0 | Receiver and dashboard included. The team confirmed automatic docking over MQTT. |
+| Dock commands and charging events | Auto Dock sends requests and releases through MQTT. [Optional charging logger](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md#record-a-charging-session) records completed sessions for fixed AGV-to-bay assignments. Requires the proposed SQL update. |
 | Supabase, Excel and Power BI | The flow includes optional telemetry and obstacle inserts. Writes default to off (`ENABLE_DATABASE = false`). See the [database setup](Smart_AGV_Node_RED_GitHub_Package/node-red/README.md#database) before enabling them. Live reporting is pending. |
 
 The Proteus project and the CX-Programmer file are not in this repo. Build them from the guides, or ask Megat for copies.

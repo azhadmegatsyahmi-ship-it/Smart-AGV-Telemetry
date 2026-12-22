@@ -32,7 +32,7 @@ There is no real robot or real PLC. Everything is simulated:
                                  Mosquitto (192.168.0.100:1883)
                                       │                 │
                                       ▼                 ▼
-                          Node-RED (NOT BUILT YET)   station_monitor.py
+                          Node-RED + Auto Dock      station_monitor.py
                                       │              (a window to watch it all)
                                       ▼
                              Supabase database
@@ -47,11 +47,11 @@ In words:
 
 1. **Each station measures something**, such as "AGV-01 has 46% battery".
 2. **It sends a small text message** to the MQTT broker. The broker is like a post office: stations send messages to it, and any program that asked for them gets a copy.
-3. **Node-RED will read the messages**, check them and combine them. It will also decide when an AGV must charge, and send a **dock request** back through the broker to the charging bay.
-4. **Node-RED will save rows** in the Supabase database.
+3. **Node-RED reads the messages** and sends a dock request below 20% and a release at 95%.
+4. **Node-RED can optionally save rows** in the Supabase database.
 5. **Excel and Power BI** use those rows for the charts and the KPI.
 
-Steps 1 and 2 work today. Steps 3 and 4 wait for Node-RED. Until then, you send the dock request yourself with a button.
+See the [Node-RED setup](../Smart_AGV_Node_RED_GitHub_Package/node-red/README.md) for automatic docking and optional database logging.
 
 ### The message addresses (topics)
 
@@ -62,7 +62,7 @@ Every topic starts with the group code `uniklmfi/mb-a`. Subscribe to `uniklmfi/m
 | `uniklmfi/mb-a/arduino-agv-01/data` (up to `-11`) | AGVs | `battery_soc`, `obstacle_dist_mm` |
 | `uniklmfi/mb-a/dispatcher-1/data` | Dispatcher | `pos_x`, `pos_y`, `task_status` for each AGV |
 | `uniklmfi/mb-a/plc-bay-01/data` (up to `-11`) | Charging bays | `dock_request`, `bay_door_open`, `charging_relay` |
-| `uniklmfi/mb-a/plc-bay-01/cmd` (up to `-11`) | Node-RED later, you for now | `dock_request`: 1 = come and charge, 0 = finished |
+| `uniklmfi/mb-a/plc-bay-01/cmd` (up to `-11`) | Auto Dock or Python monitor | `dock_request`: 1 = come and charge, 0 = finished |
 
 One real message from AGV-01:
 
@@ -82,7 +82,7 @@ stations\
 ├── README.md               this file
 ├── STATION-GUIDE.md        how to build the Arduino station, and more on the dispatcher
 ├── run_all.py              starts all the Python parts with one command
-├── run_all.bat             the same, by double-click
+├── run_all.bat             double-click to start with --bays
 ├── requirements.txt        the Python packages to install
 ├── station_monitor.py      the window that shows everything
 ├── bridge.py               Arduino to MQTT. The other programs here also need it
@@ -138,7 +138,7 @@ Start things in this order.
 python run_all.py
 ```
 
-This starts `fleet_sim.py`, `dispatcher.py` and the monitor window together. The window connects to the Arduino (COM2) and the PLC (COM7) by itself. If a panel shows a problem, fix it and press **Connect** in that panel. You can also double-click `run_all.bat` instead of typing the command.
+This starts `fleet_sim.py`, `dispatcher.py` and the monitor window together. The window connects to the Arduino (COM2) and the PLC (COM7) by itself. If a panel shows a problem, fix it and press **Connect** in that panel. Double-clicking `run_all.bat` includes `--bays`.
 
 All 11 rows of the "All 11 AGVs" table should now show a battery, a task and a position. The Charging bay column says "No messages yet" for AGV-02 to AGV-11 unless you use `--bays` (see below).
 
@@ -185,7 +185,7 @@ python plc_station\plc_bridge.py --port COM7
 
 ### Bays for the other AGVs
 
-`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `--bays` (on `run_all.py` or `fleet_sim.py`) they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Until Node-RED exists, you send it yourself. In the monitor window, choose the bay in the **View** list and press **Request dock**, then **End charging** when the battery is full. The simulated AGV arrives and leaves by itself. Or use Command Prompt, for example for AGV-05:
+`python fleet_sim.py` lets AGV-02 to AGV-11 charge by themselves. With `--bays` (on `run_all.py` or `fleet_sim.py`) they get their own charging bays, but then they **wait for a dock request** and do not charge without one. Auto Dock sends requests when deployed. For a manual test, disable Auto Dock. In the monitor window, choose the bay in the **View** list and press **Request dock**, then **End charging** when the battery is full. The simulated AGV arrives and leaves by itself. Or use Command Prompt, for example for AGV-05:
 
 ```
 python plc_station\dock_request.py 1 --station plc-bay-05
@@ -194,18 +194,18 @@ python plc_station\dock_request.py 0 --station plc-bay-05
 
 ## 6. Follow one charge from start to finish
 
-This shows the whole idea with AGV-01 and bay 01. You do the jobs marked *(you)*. Node-RED will take over the two dock request jobs later.
+This shows the whole idea with AGV-01 and bay 01. You do the jobs marked *(you)*. Auto Dock handles steps 2 and 5 when enabled.
 
 | Step | What you do | What happens |
 |---|---|---|
 | 1 | Turn the battery knob in Proteus below 20% *(you)* | The red LED turns on. The dispatcher drives AGV-01 to its bay |
-| 2 | Press **Request dock** *(you, later Node-RED)* | The PLC opens the bay door |
+| 2 | Press **Request dock** *(manual mode)* | The PLC opens the bay door |
 | 3 | Wait 3 seconds, then press **AGV arrived** *(you)* | The charging relay turns on. The dispatcher shows Charging |
 | 4 | Turn the battery knob up to about 95% *(you)* | The battery is "full". The knob does not move by itself |
-| 5 | Press **End charging** *(you, later Node-RED)* | The charging relay turns off |
+| 5 | Press **End charging** *(manual mode)* | The charging relay turns off |
 | 6 | Press **AGV left** *(you)* | The door closes after 3 seconds. AGV-01 goes back to work |
 
-When Node-RED is built, this whole charge becomes **one row** in the table `fact_charging_events`.
+With charging logging enabled, this whole charge becomes **one row** in the table `fact_charging_events`.
 
 ## 7. How often messages are sent
 
@@ -228,7 +228,7 @@ Many messages do not mean many rows. The plan is for Node-RED to save one row pe
 | Proteus Arduino → `bridge.py` → MQTT | **Works** on Megat's laptop (18 Dec) |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | **Works** on Megat's laptop (22 Dec) |
 | `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | **Built.** Tested on Linux with simulated stations and a local broker. A full Windows run with Proteus, CX-Simulator and the team's Mosquitto broker is pending. |
-| Node-RED: checks, dock requests, saving to the database, dashboard | **Not built yet** (Ahmad Fauzan) |
+| Node-RED: checks, dock requests, saving to the database, dashboard | Dashboard and Auto Dock included. Database logging is optional. |
 | Database tables in Supabase | **Designed and filled with made-up data** in Week 5 (Iman Haikal). No live station data goes in yet |
 | Excel and Power BI on live data | **Planned** (whole group) |
 | The group's own Mosquitto broker | **Configured.** The stations default to `192.168.0.100:1883` on the team Wi-Fi. |
