@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 
+BROKER = "192.168.0.100"
+BROKER_PORT = 1883
 GROUP = "uniklmfi/mb-a"
 CMD_WORD = 1200
 STATUS_WORD = 1201
@@ -165,8 +167,8 @@ def main():
     ap.add_argument("--port", default="COM4", help="bridge end of the PLC's virtual COM pair")
     ap.add_argument("--baud", type=int, default=9600)
     ap.add_argument("--station", default="plc-bay-01")
-    ap.add_argument("--broker", default="broker.hivemq.com")
-    ap.add_argument("--broker-port", type=int, default=1883)
+    ap.add_argument("--broker", default=BROKER)
+    ap.add_argument("--broker-port", type=int, default=BROKER_PORT)
     ap.add_argument("--fake", action="store_true", help="no CX-Simulator, use a stand-in PLC")
     args = ap.parse_args()
 

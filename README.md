@@ -4,7 +4,7 @@ Smart AGV Telemetry and Predictive Charging System (UniKL IoT & Data Analytics, 
 
 A warehouse has 11 robots, called AGVs. This project watches their batteries and sends an AGV to a charging bay when its battery drops below 20%. The target is that no charge starts below 15%.
 
-Everything is simulated. The stations send their readings over MQTT (the public broker `broker.hivemq.com` for now). Node-RED will take them from there into PostgreSQL on Supabase, for Excel and Power BI. Node-RED is not built yet.
+Everything is simulated. The stations send their readings to the team's Eclipse Mosquitto broker over MQTT. Node-RED will take them from there into PostgreSQL on Supabase, for Excel and Power BI. Node-RED is not built yet.
 
 ![Monitor window showing AGV-05, charging bay 05 and all 11 AGVs](stations/figures/station-monitor-view-list.png)
 
@@ -13,6 +13,8 @@ Everything is simulated. The stations send their readings over MQTT (the public 
 ## How to run it
 
 You need a Windows laptop. This is the short version. The [full guide](stations/README.md) explains every step, one full charge from start to finish, and what to do when something fails.
+
+For both runs, connect to the same Wi-Fi as the broker laptop. The default broker is `192.168.0.100:1883` with anonymous access. If the IP changes, add `--broker NEW_IP` to the launcher command. For a separate Mosquitto instance on your own laptop, use `python run_all.py --fake --broker localhost`.
 
 ### Quick try, without Proteus or CX-Simulator
 
@@ -59,7 +61,7 @@ Only one person should run the stations at a time. The group shares the same top
 |---|---|
 | Proteus Arduino → `bridge.py` → MQTT | Works on Megat's laptop |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | Works on Megat's laptop |
-| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Built and tested on Linux with simulated stations and a local broker. Not yet run on Windows or confirmed together with Proteus, CX-Simulator and HiveMQ |
+| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | Tested on Linux with simulated stations and a local broker. A full Windows run with Proteus, CX-Simulator and the team's Mosquitto broker is pending. |
 | Node-RED and live data in Supabase, Excel and Power BI | Not built yet |
 
 The Proteus project and the CX-Programmer file are not in this repo. Build them from the guides, or ask Megat for copies.

@@ -142,7 +142,7 @@ class Mqtt(QObject):
             self.connected.emit(True)
 
     def on_message(self, client, userdata, msg):
-        # The broker is public, so ignore anything that breaks contract 1.
+        # Check the contract version and station ID before displaying a reading.
         station = msg.topic.split("/")[-2]
         try:
             message = json.loads(msg.payload)

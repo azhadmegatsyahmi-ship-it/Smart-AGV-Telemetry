@@ -10,7 +10,7 @@ Files in this folder:
 
 **COM ports:** this guide uses COM3 (simulator) and COM4 (Python) as its example. Use your own pair everywhere instead. On Megat's laptop it is COM5 (simulator) and COM7 (Python), and those are the numbers in [the main stations guide](../README.md).
 
-Data path: CX-Simulator (COM3) ↔ virtual cable ↔ COM4 ↔ `plc_bridge.py` ↔ broker.hivemq.com:1883
+Data path: CX-Simulator (COM3) ↔ virtual cable ↔ COM4 ↔ `plc_bridge.py` ↔ Mosquitto at `192.168.0.100:1883`
 
 | Topic | Direction | Example |
 |---|---|---|
@@ -142,6 +142,6 @@ Without CX-Simulator, `python plc_bridge.py --fake` behaves like the PLC, so Nod
 | Relay does not turn on | agv_arrived (1200.01) is Off, or the door timer has not finished. |
 | Door does not close | agv_arrived is still On. |
 | dock_request.py prints "Client is not connected" before "Sent" | Some paho-mqtt versions print this. Ignore it if the bridge shows "Wrote". |
-| Cannot connect to broker | Campus Wi-Fi may block port 1883. Use a phone hotspot. |
+| Cannot connect to broker | Check that both laptops share the same Wi-Fi. If the broker address changes, pass `--broker NEW_IP` to both `plc_bridge.py` and `dock_request.py`. |
 
-The broker is public, so anyone who knows the topic can send a dock request. That is fine for this simulation, and it ends when the group moves to its own Mosquitto.
+The team's Mosquitto broker accepts anonymous clients. Anyone who can reach it can send a dock request to the simulated bay.

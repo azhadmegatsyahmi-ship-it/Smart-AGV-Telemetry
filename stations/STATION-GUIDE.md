@@ -1,11 +1,11 @@
 # Stations guide: Arduino AGV station in Proteus + Python MQTT bridge
 
-Goal for the Week 9 report (section 3.1): the Arduino station runs in Proteus and sends JSON over a virtual serial port, and the Python bridge publishes it to broker.hivemq.com. Files in this folder:
+Goal for the Week 9 report (section 3.1): the Arduino station runs in Proteus and sends JSON over a virtual serial port, and the Python bridge publishes it to the team's Mosquitto broker. Files in this folder:
 
 - `agv_station/agv_station.ino`: Arduino sketch (AGV-01)
 - `bridge.py`: serial-to-MQTT bridge (adds v, station_id, ts; contract 1)
 
-Data path: Arduino in Proteus → COMPIM (COM1) → virtual cable → COM2 → bridge.py → broker.hivemq.com:1883 → topic `uniklmfi/mb-a/arduino-agv-01/data`
+Data path: Arduino in Proteus → COMPIM (COM1) → virtual cable → COM2 → bridge.py → 192.168.0.100:1883 → topic `uniklmfi/mb-a/arduino-agv-01/data`
 
 ## Step 1: Install what you need (Windows laptop)
 
@@ -63,7 +63,7 @@ python bridge.py --port COM2
 You should see:
 
 ```
-Connected to broker.hivemq.com:1883, publishing to uniklmfi/mb-a/arduino-agv-01/data
+Connected to 192.168.0.100:1883, publishing to uniklmfi/mb-a/arduino-agv-01/data
 Listening on COM2 at 9600 baud
 Published 2026-12-18T09:39:03Z uniklmfi/mb-a/arduino-agv-01/data {"v": 1, "station_id": "arduino-agv-01", "agv_id": "AGV-01", "ts": "...", "battery_soc": 45, "obstacle_dist_mm": 1200} (first reading, 0 skipped)
 ```
@@ -80,7 +80,11 @@ The Arduino still sends a line every second, but the bridge publishes only when 
 
 Stop with Ctrl+C. If you get "could not open port", another program has COM2 open, or the pair is not made yet.
 
-To check the messages really reach the broker, open the HiveMQ web client (hivemq.com/demos/websocket-client), Connect, Add New Topic Subscription `uniklmfi/mb-a/#`. A message appears when you turn a pot, and every 5 s otherwise. (Optional extra screenshot.)
+To check delivery, run this in Windows PowerShell from the Mosquitto installation folder on the broker laptop. Look for AGV-01 readings at least every 5 seconds.
+
+```powershell
+.\mosquitto_sub.exe -h 192.168.0.100 -p 1883 -t "uniklmfi/mb-a/arduino-agv-01/data" -v
+```
 
 Testing without Proteus (stand-in from report 2.6): `python bridge.py --fake` sends fake AGV-01 readings to the same topic, so Ahmad Fauzan can test Node-RED any time.
 
@@ -89,8 +93,8 @@ Testing without Proteus (stand-in from report 2.6): `python bridge.py --fake` se
 - **Figure 2**: the whole Proteus window while the simulation is running: the Arduino, both pots, LEDs, COMPIM and the Virtual Terminal showing JSON lines. Ideally with the SoC pot low so the red LED is on.
   Caption: *Figure 2: AGV-01 Arduino station running in Proteus, sending JSON lines over COMPIM (COM1, 9600 baud).*
 - **Figure 3**: the Command Prompt running `bridge.py`, showing several "Published" lines with timestamps. Put the Proteus window beside it if you can, so both are in one shot.
-  Caption: *Figure 3: Python bridge reading COM2 and publishing contract 1 messages to uniklmfi/mb-a/arduino-agv-01/data on broker.hivemq.com, with UTC timestamps.*
-- Optional Figure 3b: HiveMQ web client subscribed to `uniklmfi/mb-a/#` receiving the messages.
+  Caption: *Figure 3: Python bridge reading COM2 and publishing contract 1 messages to uniklmfi/mb-a/arduino-agv-01/data on Mosquitto, with UTC timestamps.*
+- Optional Figure 3b: `mosquitto_sub` receiving the AGV-01 messages.
 
 ## The dispatcher station (dispatcher.py)
 
@@ -138,4 +142,4 @@ A working AGV repeats Idle, Driving, Lifting, Transport, Lifting. The dispatcher
 | Bridge is quiet for a few seconds | Normal: nothing changed. Turn a pot to see a message. |
 | "Skipped (not JSON)" once at start | Normal: the first line can be cut off. |
 | Dispatcher shows an AGV as Idle all the time | It gets no battery data for that AGV. Start `bridge.py` (AGV-01) or `fleet_sim.py` (the others). |
-| Cannot connect to broker | Campus Wi-Fi may block port 1883. Use phone hotspot. |
+| Cannot connect to broker | Check that both laptops share the same Wi-Fi and that `BROKER` in `bridge.py` matches the Mosquitto laptop's Wi-Fi IPv4 address. |

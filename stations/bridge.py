@@ -4,7 +4,7 @@ Group A MB, FSB32104 IoT and Data Analytics, Week 9
 
 Reads one JSON line per second from the Arduino station (virtual COM port,
 9600 baud), adds v, station_id and ts (UTC), checks the contract 1 rules and
-publishes to uniklmfi/mb-a/<station_id>/data on broker.hivemq.com:1883, QoS 0.
+publishes to uniklmfi/mb-a/<station_id>/data on the team's Mosquitto broker, QoS 0.
 
 To save database space it does not publish every reading. It publishes only:
   - the first reading
@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 
-BROKER = "broker.hivemq.com"
+BROKER = "192.168.0.100"
 BROKER_PORT = 1883
 GROUP = "uniklmfi/mb-a"
 

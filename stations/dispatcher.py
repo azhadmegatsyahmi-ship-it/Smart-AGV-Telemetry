@@ -203,7 +203,7 @@ class Agv:
 def parse(topic, payload):
     """Return (AGV number, kind, message), or raise ValueError.
 
-    The broker is public, so anything that breaks contract 1 is skipped.
+    Reject messages that break contract 1 before updating the fleet.
     """
     station = topic.split("/")[-2]
     message = json.loads(payload)

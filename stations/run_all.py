@@ -52,7 +52,8 @@ def check_broker(broker, port):
         socket.create_connection((broker, port), timeout=10).close()
     except OSError as error:
         sys.exit(f"Cannot reach the MQTT broker {broker}:{port} ({error})\n"
-                 "Check the internet. Campus Wi-Fi may block this port, so try a phone hotspot.")
+                 "Check that both laptops are on the same Wi-Fi and Mosquitto is running.\n"
+                 "If the broker IP changed, run run_all.bat --broker NEW_IP")
 
 
 def print_reminder(args):
@@ -145,7 +146,7 @@ def main():
     ap.add_argument("--plc-port", default="COM7", help="Python end of the PLC cable")
     ap.add_argument("--no-connect", action="store_true",
                     help="open the window without connecting to the Arduino and the PLC")
-    ap.add_argument("--broker", default="broker.hivemq.com")
+    ap.add_argument("--broker", default="192.168.0.100")
     ap.add_argument("--broker-port", type=int, default=1883)
     ap.add_argument("--verbose", action="store_true",
                     help="show every message of the fleet and the dispatcher here")

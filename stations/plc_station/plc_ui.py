@@ -18,8 +18,8 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBox
                              QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout,
                              QWidget)
 
-from plc_bridge import (CMD_WORD, GROUP, HEARTBEAT_S, POLL_S, STATUS_WORD, FakePlc,
-                        HostLinkPlc, make_client, set_bit, utc_now)
+from plc_bridge import (BROKER, BROKER_PORT, CMD_WORD, GROUP, HEARTBEAT_S, POLL_S,
+                        STATUS_WORD, FakePlc, HostLinkPlc, make_client, set_bit, utc_now)
 
 STATION = "plc-bay-01"
 DATA_TOPIC = f"{GROUP}/{STATION}/data"
@@ -152,7 +152,7 @@ class Window(QWidget):
 
         top = QGridLayout()
         self.port = QLineEdit("COM7")
-        self.broker = QLineEdit("broker.hivemq.com")
+        self.broker = QLineEdit(BROKER)
         self.fake = QCheckBox("Stand-in PLC (no CX-Simulator)")
         self.connect_button = QPushButton("Connect")
         self.connect_button.clicked.connect(self.toggle)
@@ -209,7 +209,7 @@ class Window(QWidget):
         if self.bridge is not None:
             self.bridge.stop()
             return
-        self.bridge = Bridge(self.port.text().strip(), self.broker.text().strip(), 1883,
+        self.bridge = Bridge(self.port.text().strip(), self.broker.text().strip(), BROKER_PORT,
                              self.fake.isChecked())
         self.bridge.state.connect(self.on_state)
         self.bridge.log.connect(self.on_log)

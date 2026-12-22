@@ -29,7 +29,7 @@ There is no real robot or real PLC. Everything is simulated:
  dispatcher.py (position and task) ────────────┤
  CX-Simulator PLC ◄─COM5/COM7─► plc_bridge.py ─┤
                                                ▼
-                                 MQTT broker (broker.hivemq.com)
+                                 Mosquitto (192.168.0.100:1883)
                                       │                 │
                                       ▼                 ▼
                           Node-RED (NOT BUILT YET)   station_monitor.py
@@ -55,7 +55,7 @@ Steps 1 and 2 work today. Steps 3 and 4 wait for Node-RED. Until then, you send 
 
 ### The message addresses (topics)
 
-Every topic starts with the group code `uniklmfi/mb-a`.
+Every topic starts with the group code `uniklmfi/mb-a`. Subscribe to `uniklmfi/mb-a/+/data` in Node-RED to receive AGV, dispatcher and bay readings.
 
 | Topic | From | What is in it |
 |---|---|---|
@@ -123,6 +123,8 @@ The Proteus project and the CX-Programmer file are not in this folder. Build the
 6. **Build the PLC station:** steps 2 to 4 of [PLC-GUIDE.md](plc_station/PLC-GUIDE.md). That guide uses COM3 and COM4 as its example. Use COM5 where it says COM3, and COM7 where it says COM4.
 
 ## 5. Run it
+
+Connect to the same Wi-Fi as the Mosquitto laptop. The stations use anonymous MQTT at `192.168.0.100:1883`, including in `--fake` mode. If the broker laptop gets a new IPv4 address, use `python run_all.py --broker NEW_IP` and set the same address in Node-RED.
 
 Start things in this order.
 
@@ -225,11 +227,11 @@ Many messages do not mean many rows. The plan is for Node-RED to save one row pe
 |---|---|
 | Proteus Arduino → `bridge.py` → MQTT | **Works** on Megat's laptop (18 Dec) |
 | CX-Simulator PLC ↔ Python bridge ↔ MQTT, one full charge | **Works** on Megat's laptop (22 Dec) |
-| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | **Built.** Tested on Linux with simulated stations and a local broker, not on Windows yet. A full run with Proteus, CX-Simulator and HiveMQ together is not confirmed yet |
+| `run_all.py`, `station_monitor.py`, `fleet_sim.py`, `dispatcher.py` | **Built.** Tested on Linux with simulated stations and a local broker. A full Windows run with Proteus, CX-Simulator and the team's Mosquitto broker is pending. |
 | Node-RED: checks, dock requests, saving to the database, dashboard | **Not built yet** (Ahmad Fauzan) |
 | Database tables in Supabase | **Designed and filled with made-up data** in Week 5 (Iman Haikal). No live station data goes in yet |
 | Excel and Power BI on live data | **Planned** (whole group) |
-| The group's own Mosquitto broker | **Planned.** The public HiveMQ broker is used for now, so anyone who knows the topics can read or send messages |
+| The group's own Mosquitto broker | **Configured.** The stations default to `192.168.0.100:1883` on the team Wi-Fi. |
 
 Still to be agreed by the group: the charging bay topics, bay NN belongs to AGV-NN, charging stops at 95%, and the sending rates.
 
@@ -245,7 +247,7 @@ Still to be agreed by the group: the charging bay topics, bay NN belongs to AGV-
 | The relay does not turn on | Press **AGV arrived**, and wait for the 3 second door timer |
 | The dispatcher shows an AGV as Idle all the time | It gets no battery data. Start the monitor (AGV-01) or `fleet_sim.py` (the others) |
 | "Missing Python packages" | Run the `pip install` command that it shows, then try again |
-| Cannot connect to the broker | Campus Wi-Fi may block port 1883. Use a phone hotspot |
+| Cannot connect to the broker | Verify the broker laptop's Wi-Fi IPv4 address with `ipconfig`. In Windows PowerShell on the station laptop, run `Test-NetConnection 192.168.0.100 -Port 1883` with the current address and check for `TcpTestSucceeded : True`. |
 
 More fixes are at the end of [STATION-GUIDE.md](STATION-GUIDE.md) and [PLC-GUIDE.md](plc_station/PLC-GUIDE.md).
 
@@ -256,7 +258,7 @@ Older files, reports and pictures still have older values. This includes the two
 | Topic | Old value | Use this |
 |---|---|---|
 | Topic prefix | `fsb3204/ima-a` | `uniklmfi/mb-a` |
-| Broker | Mosquitto | `broker.hivemq.com` for now |
+| Broker | Public HiveMQ | Eclipse Mosquitto at `192.168.0.100:1883` |
 | AGV sending rate | Every 1 s | On change, and at least every 5 s |
 | PLC link | Node-RED talks to the PLC directly | Through MQTT and the Python bridge |
 | PLC COM ports | COM3 and COM4 | COM5 and COM7 on Megat's laptop |
